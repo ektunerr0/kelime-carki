@@ -8,27 +8,28 @@ UA = {"User-Agent": "KelimePetegi/1.0 (https://github.com/ektunerr0/kelime-carki
 API = "https://commons.wikimedia.org/w/api.php"
 OK_LICENSES = re.compile(r"^(CC0|Public domain|PD|CC BY(-SA)? [0-9.]+|CC BY(-SA)?)", re.I)
 
+# anahtar: (kategoriler, arama kelimeleri, ilgili-kelime deseni)
 QUERIES = {
-    "baglama": ["baglama saz", "bağlama"],
-    "ud": ["oud instrument", "oud"],
-    "kanun": ["kanun instrument", "qanun"],
-    "ney": ["ney flute", "ney instrument"],
-    "darbuka": ["darbuka", "goblet drum"],
-    "klasik_gitar": ["classical guitar", "acoustic guitar"],
-    "keman": ["violin", "violin front"],
-    "piyano": ["grand piano", "piano"],
-    "davul": ["drum kit", "drum set"],
-    "akordeon": ["accordion", "piano accordion"],
-    "trompet": ["trumpet", "trumpet instrument"],
-    "saksafon": ["saxophone", "alto saxophone"],
-    "kemence": ["kemenche", "kemençe"],
-    "zurna": ["zurna"],
-    "ukulele": ["ukulele"],
-    "elektro_gitar": ["electric guitar", "stratocaster"],
-    "cello": ["cello", "violoncello"],
-    "arp": ["concert harp", "pedal harp"],
-    "flut": ["transverse flute", "western concert flute"],
-    "kaval": ["kaval"],
+    "baglama": (["Bağlama", "Saz (instrument)", "Bağlamas"], ["baglama saz", "bağlama"], r"ba[gğ]lama|saz"),
+    "ud": (["Ouds", "Oud"], ["oud instrument"], r"\boud|\bud\b|ud_"),
+    "kanun": (["Qanun", "Kanun (instrument)", "Qanuns"], ["kanun instrument", "qanun"], r"qanun|kanun"),
+    "ney": (["Ney", "Neys"], ["ney flute"], r"\bney"),
+    "darbuka": (["Darbukas", "Darbuka", "Goblet drums"], ["darbuka"], r"darbu|doumbek|goblet"),
+    "klasik_gitar": (["Classical guitars"], ["classical guitar"], r"classical.guitar|guitar"),
+    "keman": (["Violins"], ["violin"], r"violin"),
+    "piyano": (["Grand pianos"], ["grand piano"], r"piano"),
+    "akordeon": (["Piano accordions", "Accordions"], ["accordion"], r"accordion|akordeon"),
+    "kemence": (["Kemenche", "Kemençe", "Classical kemenche"], ["kemenche", "kemençe"], r"kemen"),
+    "zurna": (["Zurna", "Zurnas"], ["zurna"], r"zurna"),
+    "trompet": (["Trumpets", "B♭ trumpets"], ["trumpet"], r"trumpet"),
+    "saksafon": (["Saxophones", "Alto saxophones"], ["saxophone"], r"saxophone|sax"),
+    "ukulele": (["Ukuleles"], ["ukulele"], r"ukulele"),
+    "elektro_gitar": (["Electric guitars", "Fender Stratocaster"], ["electric guitar"], r"guitar|strat"),
+    "cello": (["Cellos"], ["cello"], r"cello"),
+    "arp": (["Pedal harps", "Concert harps", "Harps"], ["concert harp"], r"harp"),
+    "flut": (["Western concert flutes", "Flutes (instrument)"], ["transverse flute"], r"flute"),
+    "kaval": (["Kaval", "Kavals"], ["kaval"], r"kaval"),
+    "davul": (["Drum kits"], ["drum kit"], r"drum"),
 }
 
 
@@ -39,15 +40,18 @@ def get(params):
         return json.load(r)
 
 
-def search(q, quality_only):
-    s = q + " filetype:bitmap"
-    if quality_only:
-        s += ' incategory:"Quality_images"'
-    data = get({
-        "action": "query", "generator": "search", "gsrsearch": s, "gsrnamespace": 6,
-        "gsrlimit": 25, "prop": "imageinfo|categories", "cllimit": "max",
-        "iiprop": "url|size|extmetadata", "iiurlwidth": 900,
-    })
+COMMON = {"prop": "imageinfo|categories", "cllimit": "max", "iiprop": "url|size|extmetadata", "iiurlwidth": 900}
+
+
+def search(q):
+    data = get({"action": "query", "generator": "search", "gsrsearch": q + " filetype:bitmap",
+                "gsrnamespace": 6, "gsrlimit": 40, **COMMON})
+    return data.get("query", {}).get("pages", [])
+
+
+def category(cat):
+    data = get({"action": "query", "generator": "categorymembers", "gcmtitle": "Category:" + cat,
+                "gcmtype": "file", "gcmlimit": 60, **COMMON})
     return data.get("query", {}).get("pages", [])
 
 
@@ -59,37 +63,42 @@ def main(out):
     os.makedirs(out, exist_ok=True)
     report = {}
     font = ImageFont.load_default()
-    for key, queries in QUERIES.items():
+    for key, (cats, queries, pattern) in QUERIES.items():
         seen, cands = set(), []
-        for q in queries:
-            for quality in (True, False):
-                try:
-                    pages = search(q, quality)
-                except Exception as e:
-                    print("ERR", key, q, e)
+        rx = re.compile(pattern, re.I)
+        sources = [("cat", c) for c in cats] + [("q", q) for q in queries]
+        for kind, val in sources:
+            try:
+                pages = category(val) if kind == "cat" else search(val)
+            except Exception as e:
+                print("ERR", key, val, e)
+                continue
+            for p in pages:
+                t = p["title"]
+                if t in seen or "imageinfo" not in p:
                     continue
-                for p in pages:
-                    t = p["title"]
-                    if t in seen or "imageinfo" not in p:
-                        continue
-                    seen.add(t)
-                    ii = p["imageinfo"][0]
-                    meta = ii.get("extmetadata", {})
-                    lic = strip(meta.get("LicenseShortName", {}).get("value"))
-                    if not OK_LICENSES.match(lic):
-                        continue
-                    if min(ii.get("width", 0), ii.get("height", 0)) < 900:
-                        continue
-                    cats = " ".join(c["title"] for c in p.get("categories", []))
-                    score = (3 if "Featured pictures" in cats else 0) + (2 if "Quality images" in cats else 0) + (1 if "Valued images" in cats else 0)
-                    cands.append({
-                        "title": t, "thumb": ii.get("thumburl"), "url": ii["url"],
-                        "w": ii["width"], "h": ii["height"], "license": lic,
-                        "artist": strip(meta.get("Artist", {}).get("value"))[:120],
-                        "page": ii.get("descriptionurl"), "score": score,
-                    })
+                seen.add(t)
+                ii = p["imageinfo"][0]
+                meta = ii.get("extmetadata", {})
+                lic = strip(meta.get("LicenseShortName", {}).get("value"))
+                if not OK_LICENSES.match(lic):
+                    continue
+                if min(ii.get("width", 0), ii.get("height", 0)) < 800:
+                    continue
+                cats_txt = " ".join(c["title"] for c in p.get("categories", []))
+                if kind == "q" and not rx.search(t + " " + cats_txt):
+                    continue
+                score = (3 if "Featured pictures" in cats_txt else 0) + (2 if "Quality images" in cats_txt else 0) \
+                    + (1 if "Valued images" in cats_txt else 0) + (1 if kind == "cat" else 0) \
+                    + (1 if re.search("white background|isolated|studio", t + cats_txt, re.I) else 0)
+                cands.append({
+                    "title": t, "thumb": ii.get("thumburl"), "url": ii["url"],
+                    "w": ii["width"], "h": ii["height"], "license": lic,
+                    "artist": strip(meta.get("Artist", {}).get("value"))[:120],
+                    "page": ii.get("descriptionurl"), "score": score,
+                })
         cands.sort(key=lambda c: -c["score"])
-        cands = cands[:12]
+        cands = cands[:16]
         report[key] = cands
         # contact sheet
         tiles = []

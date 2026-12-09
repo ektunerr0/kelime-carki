@@ -29,8 +29,13 @@ QUERIES = {
     "arp": (["Pedal harps", "Concert harps", "Harps"], ["concert harp"], r"harp"),
     "flut": (["Western concert flutes", "Flutes (instrument)"], ["transverse flute"], r"flute"),
     "kaval": (["Kaval", "Kavals"], ["kaval"], r"kaval"),
-    "davul": (["Drum kits"], ["drum kit"], r"drum"),
+    "davul": (["Drum kits", "Drum sets", "Ludwig drum kits", "Turkish davul", "Davul"], ["drum kit", "drumset", "drum set", "davul drum"], r"drum|davul"),
+    "kemence2": (["Kemençe of the Black Sea", "Pontic lyra", "Kemenche (Black Sea)", "Classical kemençe"], ["pontic lyra", "karadeniz kemençesi", "kemence lyra"], r"kemen|lyra|lyre"),
+    "elektro_gitar2": (["Fender Stratocaster", "Gibson Les Paul", "Electric guitars by color"], ["electric guitar studio", "electric guitar isolated"], r"guitar|strat|les.paul"),
 }
+ONLY = os.environ.get("ONLY")
+if ONLY:
+    QUERIES = {k: v for k, v in QUERIES.items() if k in ONLY.split(",")}
 
 
 def get(params):

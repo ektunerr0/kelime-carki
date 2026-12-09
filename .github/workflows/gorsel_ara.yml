@@ -2,6 +2,9 @@ name: Görsel Ara
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        default: ''
 
 permissions:
   contents: write
@@ -13,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install pillow
       - run: python3 tools/gorsel_ara.py /tmp/out
+        env:
+          ONLY: ${{ inputs.only }}
       - name: Sonuçları gorsel-adaylari dalına kaydet
         run: |
           cd /tmp/out

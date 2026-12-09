@@ -3,14 +3,20 @@ name: Görsel Ara
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   ara:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: pip install pillow
-      - run: python3 tools/gorsel_ara.py out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gorsel-adaylari
-          path: out
+      - run: python3 tools/gorsel_ara.py /tmp/out
+      - name: Sonuçları gorsel-adaylari dalına kaydet
+        run: |
+          cd /tmp/out
+          git init -q -b gorsel-adaylari
+          git add -A
+          git -c user.name=bot -c user.email=bot@example.com commit -qm "adaylar"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gorsel-adaylari

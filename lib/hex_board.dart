@@ -16,6 +16,7 @@ class HexBoard extends StatefulWidget {
     required this.board,
     required this.foundCells,
     required this.hintCells,
+    this.spotlight = const {},
     required this.selection,
     required this.mode,
     required this.enabled,
@@ -28,6 +29,7 @@ class HexBoard extends StatefulWidget {
   final Board board;
   final Set<int> foundCells;
   final Set<int> hintCells;
+  final Set<int> spotlight;
   final List<int> selection;
   final SelectMode mode;
   final bool enabled;
@@ -173,6 +175,7 @@ class _HexBoardState extends State<HexBoard> {
     final inSel = selected.contains(i);
     final found = widget.foundCells.contains(i);
     final hint = widget.hintCells.contains(i) && !found;
+    final lit = widget.spotlight.contains(i) && !found;
 
     Color fill = AppColors.cell;
     Color text = AppColors.ink;
@@ -181,6 +184,9 @@ class _HexBoardState extends State<HexBoard> {
     if (found) {
       fill = AppColors.found;
       text = Colors.white;
+    } else if (lit) {
+      fill = const Color(0xFFBDEBFF);
+      scale = 1.06;
     }
     if (inSel) {
       switch (widget.mode) {
@@ -218,8 +224,8 @@ class _HexBoardState extends State<HexBoard> {
           builder: (context, color, _) => CustomPaint(
             painter: HexPainter(
               fill: color ?? fill,
-              border: hint ? AppColors.hint : AppColors.cellBorder,
-              borderWidth: hint ? _radius * 0.12 : _radius * 0.05,
+              border: (hint || lit) ? AppColors.hint : AppColors.cellBorder,
+              borderWidth: (hint || lit) ? _radius * 0.12 : _radius * 0.05,
             ),
             child: Center(
               child: Text(

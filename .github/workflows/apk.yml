@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths-ignore:
       - 'tools/gorsel_ara.py'
+      - 'tools/gorsel_indir.py'
+      - 'tools/enstruman_gorselleri.json'
       - '.github/workflows/gorsel_ara.yml'
       - 'OKU_BENI.md'
   workflow_dispatch:
@@ -28,12 +30,12 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Android klasörünü oluştur
+      - name: Android klasörünü oluştur ve ayarla
         run: |
           if [ ! -d android ]; then
             flutter create --platforms=android --org com.eckaplan --project-name kelime_bulmaca .
           fi
-          sed -i 's/android:label="[^"]*"/android:label="Kelime Peteği"/' android/app/src/main/AndroidManifest.xml
+          python3 tools/platform_ayarla.py
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings

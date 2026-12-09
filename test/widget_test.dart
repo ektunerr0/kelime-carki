@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kelime_bulmaca/board.dart';
+import 'dart:io';
+
+import 'package:kelime_bulmaca/daily_bonus.dart';
+import 'package:kelime_bulmaca/instruments.dart';
 import 'package:kelime_bulmaca/words.dart';
 
 void main() {
@@ -55,6 +59,26 @@ void main() {
       for (final w in Board.generate(level).words) {
         expect(kolay.contains(w.word), isTrue, reason: '${w.word} @ $level');
       }
+    }
+  });
+
+  test('20 enstrüman: görsel dosyası ve fotoğraf hakkı bilgisi var', () {
+    expect(instruments.length, 20);
+    for (final i in instruments) {
+      expect(File(i.asset).existsSync(), isTrue, reason: i.asset);
+      expect(i.credit, isNotEmpty, reason: i.id);
+    }
+    expect(stageOf(1), 1);
+    expect(stageOf(30), 1);
+    expect(stageOf(31), 2);
+    expect(instrumentForStage(1)!.name, 'Bağlama');
+  });
+
+  test('Çarkıfelek dilimleri küçük ödüller', () {
+    expect(wheelPrizes.length, 8);
+    for (final p in wheelPrizes) {
+      expect(p.chips <= 50, isTrue);
+      expect(p.chips > 0 || p.joker != null, isTrue);
     }
   });
 }

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ads.dart';
+import 'app.dart';
 import 'home_screen.dart';
+import 'storage.dart';
+import 'store.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  appStorage = await GameStorage.load();
+  appStore = StoreService(appStorage);
+  appStore.init();
+  Ads.instance.init();
   runApp(const KelimeApp());
 }
 

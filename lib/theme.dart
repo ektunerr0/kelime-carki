@@ -37,38 +37,87 @@ class GradientBackground extends StatelessWidget {
   }
 }
 
-class CoinChip extends StatelessWidget {
-  const CoinChip({super.key, required this.coins});
-  final int coins;
+/// Poker çipi şeklinde para simgesi.
+class ChipIcon extends StatelessWidget {
+  const ChipIcon({super.key, this.size = 20});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _ChipPainter());
+}
+
+class _ChipPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2;
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFFD32F2F));
+    final notch = Paint()..color = Colors.white;
+    for (var k = 0; k < 8; k++) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(k * 3.14159265 / 4);
+      canvas.drawRect(Rect.fromCenter(center: Offset(0, -r * 0.82), width: r * 0.28, height: r * 0.34), notch);
+      canvas.restore();
+    }
+    canvas.drawCircle(c, r * 0.58, Paint()..color = Colors.white);
+    canvas.drawCircle(c, r * 0.46, Paint()..color = const Color(0xFFD32F2F));
+    canvas.drawCircle(
+      c,
+      r * 0.98,
+      Paint()
+        ..color = Colors.black26
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.08,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Çip sayacı. Dokunulunca [onTap] (genelde mağaza) açılır.
+class ChipCounter extends StatelessWidget {
+  const ChipCounter({super.key, required this.chips, this.onTap});
+  final int chips;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black26,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.monetization_on, color: AppColors.gold, size: 20),
-          const SizedBox(width: 6),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            transitionBuilder: (child, anim) =>
-                ScaleTransition(scale: anim, child: child),
-            child: Text(
-              '$coins',
-              key: ValueKey(coins),
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 5, 8, 5),
+        decoration: BoxDecoration(
+          color: Colors.black26,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ChipIcon(size: 22),
+            const SizedBox(width: 6),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              transitionBuilder: (child, anim) =>
+                  ScaleTransition(scale: anim, child: child),
+              child: Text(
+                '$chips',
+                key: ValueKey(chips),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ),
-          ),
-        ],
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.add_circle, color: AppColors.gold, size: 18),
+            ],
+          ],
+        ),
       ),
     );
   }

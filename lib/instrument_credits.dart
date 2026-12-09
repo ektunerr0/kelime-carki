@@ -1,0 +1,23 @@
+// tools/gorsel_indir.py tarafından üretildi.
+const Map<String, String> instrumentCredits = {
+  'baglama': 'Arent · CC BY-SA 3.0 · Wikimedia Commons',
+  'ud': 'Céréales Killer · CC BY-SA 3.0 · Wikimedia Commons',
+  'kanun': 'Rosier · CC BY-SA 3.0 · Wikimedia Commons',
+  'ney': 'Ehsanxyz · CC BY-SA 4.0 · Wikimedia Commons',
+  'darbuka': 'Terry Ballard from Merrick, New York, USA · CC BY 2.0 · Wikimedia Commons',
+  'klasik_gitar': 'Jonathan Woolf · CC BY 3.0 · Wikimedia Commons',
+  'keman': 'DocBarc · Public domain · Wikimedia Commons',
+  'piyano': 'Steinway & Sons · CC BY-SA 3.0 · Wikimedia Commons',
+  'akordeon': 'Uberprutser · CC BY-SA 3.0 · Wikimedia Commons',
+  'kemence': 'Joan · CC BY-SA 3.0 · Wikimedia Commons',
+  'zurna': 'Jean-Pierre Dalbéra from Paris, France · CC BY 2.0 · Wikimedia Commons',
+  'trompet': 'Eusebius · CC BY 3.0 · Wikimedia Commons',
+  'saksafon': 'https://muzyczny.pl · CC BY-SA 4.0 · Wikimedia Commons',
+  'ukulele': 'John Clift · CC BY 2.0 · Wikimedia Commons',
+  'elektro_gitar': 'Ravahe · CC BY-SA 3.0 · Wikimedia Commons',
+  'cello': 'MichaelMaggs · CC BY-SA 3.0 · Wikimedia Commons',
+  'arp': 'Museum für Kunst und Gewerbe Hamburg · CC0 · Wikimedia Commons',
+  'flut': 'Petar Milošević · CC BY-SA 4.0 · Wikimedia Commons',
+  'kaval': 'Radoslavpaskalev · CC BY-SA 3.0 · Wikimedia Commons',
+  'davul': 'Heather from Ottawa, ON · CC BY 2.0 · Wikimedia Commons',
+};

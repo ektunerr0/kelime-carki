@@ -16,8 +16,41 @@ class GameStorage {
   int get level => _prefs.getInt('p_level') ?? 1;
   Future<void> setLevel(int value) => _prefs.setInt('p_level', value);
 
-  int get coins => _prefs.getInt('p_coins') ?? 150;
-  Future<void> setCoins(int value) => _prefs.setInt('p_coins', value);
+  /// Oyun parası: çip. (Eski sürümdeki altınlar çipe aktarılır.)
+  int get chips => _prefs.getInt('p_chips') ?? (_prefs.getInt('p_coins') ?? 200);
+  Future<void> setChips(int value) => _prefs.setInt('p_chips', value);
+
+  /// Başlangıç paketi alındı mı (alındıysa tam ekran reklam yok).
+  bool get starterBought => _prefs.getBool('p_starter') ?? false;
+  Future<void> setStarterBought() => _prefs.setBool('p_starter', true);
+
+  /// Stoktaki jokerler (çarkıfelek ve paketlerden gelir).
+  int jokers(String id) => _prefs.getInt('p_joker_$id') ?? 0;
+  Future<void> addJoker(String id, int n) =>
+      _prefs.setInt('p_joker_$id', (jokers(id) + n).clamp(0, 999).toInt());
+
+  // ---- Günlük giriş bonusu ----
+  static String _day(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Bugün bonus alınabilir mi?
+  bool get dailyAvailable => _prefs.getString('p_daily_date') != _day(DateTime.now());
+
+  /// Bugün alınırsa serinin kaçıncı günü olur (1–7 arası döner).
+  int get nextDailyDay {
+    final last = _prefs.getString('p_daily_date');
+    final yesterday = _day(DateTime.now().subtract(const Duration(days: 1)));
+    final streak = last == yesterday ? (_prefs.getInt('p_daily_streak') ?? 0) : 0;
+    return streak % 7 + 1;
+  }
+
+  Future<void> claimDaily(int day) async {
+    await _prefs.setString('p_daily_date', _day(DateTime.now()));
+    await _prefs.setInt('p_daily_streak', day);
+  }
+
+  /// Kazanılan enstrüman sayısı: tamamlanan her 30 bölümde bir.
+  int get instrumentsUnlocked => (level - 1) ~/ 30;
 
   /// O anki seviyede bulunan kelimelerin sıra numaraları.
   Set<int> found(int level) => (_prefs.getStringList('p_found_$level') ?? const [])

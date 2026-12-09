@@ -6,6 +6,7 @@ class AppColors {
   static const bgBottom = Color(0xFF1E1206);
 
   static const gold = Color(0xFFFFB627);
+  static const goldDark = Color(0xFFE08E00);
   static const ink = Color(0xFF3B2410);
 
   // Petek renkleri

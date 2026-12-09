@@ -1,0 +1,16 @@
+name: Görsel Ara
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ara:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - run: python3 tools/gorsel_ara.py out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gorsel-adaylari
+          path: out

@@ -3,6 +3,10 @@ name: APK Derle
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'tools/gorsel_ara.py'
+      - '.github/workflows/gorsel_ara.yml'
+      - 'OKU_BENI.md'
   workflow_dispatch:
 
 permissions:

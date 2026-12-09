@@ -5,6 +5,8 @@ on:
     inputs:
       only:
         default: ''
+      mode:
+        default: 'ara'
 
 permissions:
   contents: write
@@ -15,13 +17,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pillow
-      - run: python3 tools/gorsel_ara.py /tmp/out
+      - if: inputs.mode == 'ara'
+        run: python3 tools/gorsel_ara.py /tmp/out
         env:
           ONLY: ${{ inputs.only }}
-      - name: Sonuçları gorsel-adaylari dalına kaydet
+      - if: inputs.mode == 'indir'
+        run: mkdir -p /tmp/out && python3 tools/gorsel_indir.py indir /tmp/out
+      - name: Sonuçları dala kaydet
         run: |
+          BRANCH=gorsel-adaylari
+          if [ "${{ inputs.mode }}" = "indir" ]; then BRANCH=gorseller; fi
           cd /tmp/out
-          git init -q -b gorsel-adaylari
+          git init -q -b $BRANCH
           git add -A
-          git -c user.name=bot -c user.email=bot@example.com commit -qm "adaylar"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gorsel-adaylari
+          git -c user.name=bot -c user.email=bot@example.com commit -qm "$BRANCH"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" $BRANCH

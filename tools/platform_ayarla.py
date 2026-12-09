@@ -27,6 +27,12 @@ def patch_android():
             t = open(g, encoding="utf-8").read()
             t = re.sub(r"minSdk(Version)?\s*=?\s*flutter\.minSdkVersion",
                        lambda mm: "minSdk = 23" if g.endswith(".kts") else "minSdkVersion 23", t)
+            # Yayın derlemesindeki lint denetimi bazı araç sürümlerinde çöküyor
+            if "checkReleaseBuilds" not in t:
+                block = ("    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n"
+                         if g.endswith(".kts") else
+                         "    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n")
+                t = re.sub(r"^android\s*\{\s*\n", lambda mm: mm.group(0) + block, t, count=1, flags=re.M)
             open(g, "w", encoding="utf-8").write(t)
     print("Android ayarlandı")
 

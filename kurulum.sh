@@ -1,9 +1,9 @@
 #!/bin/bash
-# Kelime Çarkı - Android + iPhone/iPad proje kurulumu (Mac'te çalıştır)
+# Kelime Peteği - Android + iPhone/iPad proje kurulumu (Mac'te çalıştır)
 # Kullanım:  cd kelime_bulmaca   &&   bash kurulum.sh
 set -e
 
-APP_NAME="Kelime Çarkı"
+APP_NAME="Kelime Peteği"
 ORG="com.eckaplan"   # Paket kimliği: com.eckaplan.kelime_bulmaca  (mağazaya yükledikten sonra değişmez!)
 
 if ! command -v flutter >/dev/null 2>&1; then

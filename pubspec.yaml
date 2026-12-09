@@ -1,5 +1,5 @@
 name: kelime_bulmaca
-description: "Kelime Çarkı - Türkçe kelime bulmaca oyunu."
+description: "Kelime Peteği - Türkçe petek kelime bulmaca oyunu."
 publish_to: 'none'
 
 # Mağazaya her yeni yüklemede +1 kısmını artır (1.0.0+2, 1.0.0+3 ...)
@@ -20,5 +20,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/levels.json

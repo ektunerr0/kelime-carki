@@ -1,66 +1,26 @@
-# Kelime Çarkı – Türkçe Kelime Bulmaca
+# Kelime Peteği – Türkçe Petek Bulmaca
 
-Harf çarkında parmağını harflerin üzerinde gezdirip kelime kurarsın, bulduğun kelimeler çengel bulmaca ızgarasına yerleşir.
-Tek kod Android, iPhone ve iPad'de çalışır (Flutter).
+Harfler bal peteği gibi iç içe altıgenlerde durur. Parmağını komşu petekler üzerinde **her yöne**
+(sağa, sola, çapraz yukarı, çapraz aşağı) kaydırarak kelimeleri bulursun. Tahtadaki her harf bir kelimeye aittir.
 
-**Özellikler:** 30 seviye (3 harften 8 harfe), karıştır düğmesi, altınla ipucu (25 altın = 1 harf), seviye başına +15 altın,
-ilerleme kaydı (uygulama kapansa da kaldığın yerden devam), seviye seçme ekranı, titreşim geri bildirimi.
+- Kaydırırken petekler **sarı** yanar; kelime doğruysa **yeşil**, yanlışsa **kırmızı** olur ve titrer.
+- Her seviye rastgele kelimelerle üretilir, seviye sınırı yoktur. Tahta seviye ilerledikçe büyür (12 → 36 petek).
+- **Jokerler:** Harf (20 altın) – bir kelimenin sıradaki harfi · İlk Harfler (40) – bütün kelimelerin ilk harfi · Kelime (60) – bir kelimeyi bulur.
+- Seviye başına +20 altın, ilerleme otomatik kaydedilir.
 
----
+## APK (Android)
+Her GitHub yüklemesinde APK otomatik derlenir: **Releases** sayfasından indir.
 
-## 1) Mac'te ilk kurulum (bir kere yapılır)
+## Mac'te iPhone / iPad
+1. Xcode'u kur, sonra Terminal: `brew install --cask flutter && brew install cocoapods`
+2. Proje klasöründe: `bash kurulum.sh`
+3. `open ios/Runner.xcworkspace` → Signing'de Apple hesabını seç → **Product › Archive** → App Store Connect'e yükle.
 
-1. **Xcode**'u App Store'dan kur, bir kere aç, lisansı kabul et.
-2. Terminal'i aç ve sırayla:
-   ```bash
-   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"   # Homebrew yoksa
-   brew install --cask flutter
-   brew install cocoapods
-   flutter doctor
-   ```
-   `flutter doctor` eksik bir şey söylerse (ör. Android Studio) onu kur.
-
-## 2) Projeyi hazırla
-
-Zip'i aç, Terminal'de klasöre gir:
-```bash
-cd ~/Downloads/kelime_bulmaca
-bash kurulum.sh
-```
-Bu betik Android ve iOS klasörlerini oluşturur, uygulama adını **Kelime Çarkı** yapar ve seviyeleri test eder.
-
-> Paket kimliği `com.eckaplan.kelime_bulmaca`. Değiştirmek istersen `kurulum.sh` içindeki `ORG=` satırını **çalıştırmadan önce** değiştir.
-> Mağazaya yükledikten sonra değiştirilemez.
-
-## 3) Telefonda dene
-Telefonu kabloyla bağla (iPhone'da *Geliştirici Modu* açık olmalı):
-```bash
-flutter run
-```
-
-## 4) iPhone / iPad – App Store
-1. `open ios/Runner.xcworkspace`
-2. Xcode'da sol üstte **Runner** → *Signing & Capabilities* → **Team** kısmından Apple Developer hesabını seç.
-3. Üstte cihaz olarak **Any iOS Device** seç → menüden **Product › Archive**.
-4. Açılan pencerede **Distribute App › App Store Connect** → yükle.
-5. appstoreconnect.apple.com'da uygulamayı oluştur, ekran görüntülerini ekle, incelemeye gönder.
-
-## 5) Android – Google Play
-```bash
-flutter build appbundle
-```
-Çıkan dosya: `build/app/outputs/bundle/release/app-release.aab` → Play Console'a yüklenir.
-(Yüklemeden önce imza anahtarı ayarlanmalı – istersen adım adım birlikte yaparız.)
-
----
-
-## Yeni seviye eklemek
-`assets/levels.json` dosyasını Claude ile birlikte üretiyoruz (harfler + kelimeler + ızgara yerleşimi).
-Yeni seviye istediğinde harfleri/kelimeleri söylemen yeterli.
+## Kelime eklemek
+`lib/words.dart` içindeki listeye BÜYÜK harfle kelime ekle (3–7 harf).
 
 ## Dosyalar
-- `lib/game_screen.dart` – oyun ekranı (ipucu, karıştır, seviye bitişi)
-- `lib/widgets/letter_wheel.dart` – harf çarkı
-- `lib/widgets/crossword_grid.dart` – bulmaca ızgarası
-- `lib/home_screen.dart` – ana menü ve seviye seçimi
-- `assets/levels.json` – 30 seviye
+- `lib/board.dart` – petek tahtası ve rastgele seviye üretici
+- `lib/hex_board.dart` – altıgen çizimi, kaydırma, renkler ve animasyonlar
+- `lib/game_screen.dart` – oyun ekranı, jokerler, seviye sonu
+- `lib/words.dart` – kelime havuzu

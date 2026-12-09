@@ -29,7 +29,7 @@ jobs:
           if [ ! -d android ]; then
             flutter create --platforms=android --org com.eckaplan --project-name kelime_bulmaca .
           fi
-          sed -i 's/android:label="[^"]*"/android:label="Kelime Çarkı"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="Kelime Peteği"/' android/app/src/main/AndroidManifest.xml
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -45,6 +45,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Kelime Çarkı – derleme ${{ github.run_number }}
+          name: Kelime Peteği – derleme ${{ github.run_number }}
           body: APK dosyasını telefona indirip kur.
           files: build/app/outputs/flutter-apk/app-release.apk

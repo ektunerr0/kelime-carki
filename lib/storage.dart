@@ -8,18 +8,35 @@ class GameStorage {
   static Future<GameStorage> load() async =>
       GameStorage._(await SharedPreferences.getInstance());
 
-  /// Oynanabilen en yüksek seviye numarası (1'den başlar).
-  int get unlocked => _prefs.getInt('unlocked') ?? 1;
-  Future<void> setUnlocked(int value) => _prefs.setInt('unlocked', value);
+  /// Oynanacak seviye (1'den başlar, sınırsız).
+  int get level => _prefs.getInt('p_level') ?? 1;
+  Future<void> setLevel(int value) => _prefs.setInt('p_level', value);
 
-  int get coins => _prefs.getInt('coins') ?? 100;
-  Future<void> setCoins(int value) => _prefs.setInt('coins', value);
+  int get coins => _prefs.getInt('p_coins') ?? 150;
+  Future<void> setCoins(int value) => _prefs.setInt('p_coins', value);
 
-  Set<String> revealed(int levelId) =>
-      (_prefs.getStringList('rev_$levelId') ?? const <String>[]).toSet();
+  /// O anki seviyede bulunan kelimelerin sıra numaraları.
+  Set<int> found(int level) => (_prefs.getStringList('p_found_$level') ?? const [])
+      .map(int.parse)
+      .toSet();
+  Future<void> setFound(int level, Set<int> words) =>
+      _prefs.setStringList('p_found_$level', words.map((e) => '$e').toList());
 
-  Future<void> setRevealed(int levelId, Set<String> cells) =>
-      _prefs.setStringList('rev_$levelId', cells.toList());
+  /// Harf jokeriyle açılan harf sayıları: kelime no -> kaç harf.
+  Map<int, int> hints(int level) {
+    final out = <int, int>{};
+    for (final s in _prefs.getStringList('p_hint_$level') ?? const <String>[]) {
+      final parts = s.split(':');
+      out[int.parse(parts[0])] = int.parse(parts[1]);
+    }
+    return out;
+  }
 
-  Future<void> clearRevealed(int levelId) => _prefs.remove('rev_$levelId');
+  Future<void> setHints(int level, Map<int, int> hints) => _prefs.setStringList(
+      'p_hint_$level', [for (final e in hints.entries) '${e.key}:${e.value}']);
+
+  Future<void> clearLevel(int level) async {
+    await _prefs.remove('p_found_$level');
+    await _prefs.remove('p_hint_$level');
+  }
 }

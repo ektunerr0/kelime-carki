@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'board.dart';
 
 /// Oyuncunun ilerlemesini cihazda saklar.
 class GameStorage {
@@ -35,7 +39,31 @@ class GameStorage {
   Future<void> setHints(int level, Map<int, int> hints) => _prefs.setStringList(
       'p_hint_$level', [for (final e in hints.entries) '${e.key}:${e.value}']);
 
+  /// Oynanmakta olan seviyenin tahtası (uygulama kapanınca aynı tahta açılsın).
+  Board? board(int level) {
+    final raw = _prefs.getString('p_board');
+    if (raw == null) return null;
+    try {
+      final b = Board.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return b.level == level ? b : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setBoard(Board b) => _prefs.setString('p_board', jsonEncode(b.toJson()));
+
+  /// Son seviyelerde çıkan kelimeler (tekrar etmesin diye).
+  List<String> get recentWords => _prefs.getStringList('p_recent') ?? const [];
+
+  Future<void> addRecentWords(Iterable<String> words, {int keep = 700}) {
+    final list = [...recentWords, ...words];
+    final trimmed = list.length > keep ? list.sublist(list.length - keep) : list;
+    return _prefs.setStringList('p_recent', trimmed);
+  }
+
   Future<void> clearLevel(int level) async {
+    await _prefs.remove('p_board');
     await _prefs.remove('p_found_$level');
     await _prefs.remove('p_hint_$level');
   }

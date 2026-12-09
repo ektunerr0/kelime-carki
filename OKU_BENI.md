@@ -17,7 +17,7 @@ Her GitHub yüklemesinde APK otomatik derlenir: **Releases** sayfasından indir.
 3. `open ios/Runner.xcworkspace` → Signing'de Apple hesabını seç → **Product › Archive** → App Store Connect'e yükle.
 
 ## Kelime eklemek
-`lib/words.dart` içindeki listeye BÜYÜK harfle kelime ekle (3–7 harf).
+1400+ kelime üç seviyede: kolay (ilk 15 seviye), orta (50. seviyeye kadar), zor. Son ~100 seviyede çıkan kelimeler tekrar gelmez. Kelime eklemek için `tools/kelimeler.py` içine küçük harfle yaz, `python3 tools/kelimeler.py lib/words.dart` çalıştır.
 
 ## Dosyalar
 - `lib/board.dart` – petek tahtası ve rastgele seviye üretici

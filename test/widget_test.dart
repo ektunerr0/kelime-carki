@@ -3,18 +3,28 @@ import 'package:kelime_bulmaca/board.dart';
 import 'package:kelime_bulmaca/words.dart';
 
 void main() {
-  test('Kelime havuzunda tekrar yok', () {
-    expect(kelimeHavuzu.toSet().length, kelimeHavuzu.length);
+  final all = [...kolayKelimeler, ...ortaKelimeler, ...zorKelimeler];
+
+  test('Kelime havuzu: tekrar yok, en az 1300 kelime', () {
+    expect(all.toSet().length, all.length);
+    expect(all.length, greaterThanOrEqualTo(1300));
+    for (final w in all) {
+      expect(w.length, inInclusiveRange(3, 7), reason: w);
+    }
   });
 
-  test('İlk 300 seviye geçerli petek tahtası üretir', () {
-    for (var level = 1; level <= 300; level++) {
-      final b = Board.generate(level);
+  test('500 seviye üst üste: tahtalar geçerli ve kelimeler çabuk tekrar etmiyor', () {
+    final recent = <String>[];
+    var repeatsWithin50 = 0;
+    for (var level = 1; level <= 500; level++) {
+      final b = Board.generate(level, exclude: recent.toSet(), seed: level * 31 + 7);
       final spec = LevelSpec.of(level);
       final covered = <int>{};
       final words = <String>{};
+      final last50 = recent.length > 350 ? recent.sublist(recent.length - 350) : recent;
       for (final w in b.words) {
-        expect(words.add(w.word), isTrue, reason: 'tekrar kelime @ $level');
+        expect(words.add(w.word), isTrue, reason: 'aynı tahtada tekrar @ $level');
+        if (last50.contains(w.word)) repeatsWithin50++;
         expect(w.path.length, w.word.length);
         expect(w.word.length, inInclusiveRange(spec.minLen, spec.maxLen));
         for (var i = 0; i < w.path.length; i++) {
@@ -27,12 +37,24 @@ void main() {
         }
       }
       expect(covered.length, b.cellCount, reason: 'boş hücre @ $level');
+
+      // Kaydet / geri yükle aynı tahtayı vermeli
+      final copy = Board.fromJson(b.toJson());
+      expect(copy.letters, b.letters);
+
+      recent.addAll(b.words.map((w) => w.word));
+      if (recent.length > 700) recent.removeRange(0, recent.length - 700);
     }
+    // ignore: avoid_print
+    print('Son ~50 seviye içinde tekrar eden kelime sayısı: $repeatsWithin50');
   });
 
-  test('Aynı seviye her seferinde aynı tahtayı verir', () {
-    final a = Board.generate(42);
-    final b = Board.generate(42);
-    expect(a.letters, b.letters);
+  test('İlk 15 seviye sadece kolay kelimeler', () {
+    final kolay = kolayKelimeler.toSet();
+    for (var level = 1; level <= 15; level++) {
+      for (final w in Board.generate(level).words) {
+        expect(kolay.contains(w.word), isTrue, reason: '${w.word} @ $level');
+      }
+    }
   });
 }

@@ -60,9 +60,23 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   }
 
   void _loadLevel(int level) {
-    _board = Board.generate(level);
-    _found = storage.found(level);
-    _hints = storage.hints(level);
+    final saved = storage.board(level);
+    if (saved != null) {
+      _board = saved;
+      _found = storage.found(level);
+      _hints = storage.hints(level);
+    } else {
+      // Yeni tahta: son seviyelerde çıkan kelimeler tekrar gelmesin
+      _board = Board.generate(
+        level,
+        exclude: storage.recentWords.toSet(),
+        seed: _rng.nextInt(1 << 30),
+      );
+      _found = {};
+      _hints = {};
+      final board = _board;
+      storage.clearLevel(level).then((_) => storage.setBoard(board));
+    }
     _selection = [];
     _mode = SelectMode.none;
     _busy = false;
@@ -234,6 +248,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     HapticFeedback.heavyImpact();
     await storage.setLevel(level + 1);
     await storage.setCoins(storage.coins + levelReward);
+    await storage.addRecentWords(_board.words.map((w) => w.word));
     await storage.clearLevel(level);
     await _wave.forward(from: 0);
     if (!mounted) return;

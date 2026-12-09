@@ -62,15 +62,64 @@ class Board {
 
   bool isAdjacent(int a, int b) => neighborsOf(a, rows, cols).contains(b);
 
-  /// Seviye numarasından her seferinde aynı ama rastgele görünen bir tahta üretir.
-  static Board generate(int level) {
-    final spec = LevelSpec.of(level);
-    final buckets = <int, List<String>>{};
-    for (final w in kelimeHavuzu) {
-      buckets.putIfAbsent(w.length, () => []).add(w);
+  Map<String, dynamic> toJson() => {
+        'level': level,
+        'rows': rows,
+        'cols': cols,
+        'words': [
+          for (final w in words) {'w': w.word, 'p': w.path},
+        ],
+      };
+
+  factory Board.fromJson(Map<String, dynamic> j) {
+    final rows = j['rows'] as int;
+    final cols = j['cols'] as int;
+    final words = [
+      for (final e in j['words'] as List)
+        BoardWord(
+          (e as Map<String, dynamic>)['w'] as String,
+          (e['p'] as List).cast<int>(),
+        ),
+    ];
+    final letters = List<String>.filled(rows * cols, '');
+    for (final bw in words) {
+      for (var i = 0; i < bw.path.length; i++) {
+        letters[bw.path[i]] = bw.word[i];
+      }
     }
+    return Board(
+      level: j['level'] as int,
+      rows: rows,
+      cols: cols,
+      letters: letters,
+      words: words,
+    );
+  }
+
+  /// Seviyeye göre kullanılacak kelimeler: önce kolay, sonra orta, sonra zor.
+  static List<String> poolFor(int level) {
+    if (level <= 15) return kolayKelimeler;
+    if (level <= 50) return [...kolayKelimeler, ...ortaKelimeler];
+    return [...kolayKelimeler, ...ortaKelimeler, ...zorKelimeler];
+  }
+
+  /// Seviye için rastgele bir tahta üretir. [exclude] içindeki (yakın zamanda
+  /// çıkmış) kelimeler mümkünse kullanılmaz.
+  static Board generate(int level, {Set<String> exclude = const {}, int? seed}) {
+    final spec = LevelSpec.of(level);
+    final pool = poolFor(level);
+    final fresh = pool.where((w) => !exclude.contains(w)).toList();
+    final buckets = _bucket(fresh);
+    final fallback = _bucket(pool);
+    final allWords = _bucket([...kolayKelimeler, ...ortaKelimeler, ...zorKelimeler]);
+    for (var l = spec.minLen; l <= spec.maxLen; l++) {
+      // Taze kelime azaldıysa tekrar eden kelimelere izin ver
+      if ((buckets[l]?.length ?? 0) < 12) buckets[l] = fallback[l] ?? allWords[l] ?? [];
+      if (buckets[l]!.length < 12) buckets[l] = allWords[l] ?? [];
+    }
+    final baseSeed = seed ?? level * 100003;
     for (var attempt = 0; attempt < 500; attempt++) {
-      final rng = math.Random(level * 100003 + attempt * 7919 + 17);
+      final rng = math.Random(baseSeed + attempt * 7919 + 17);
       final paths = _partition(spec, rng);
       if (paths == null) continue;
       final words = _pickWords(paths, buckets, rng);
@@ -90,6 +139,14 @@ class Board {
       );
     }
     throw StateError('Seviye $level için tahta üretilemedi');
+  }
+
+  static Map<int, List<String>> _bucket(List<String> words) {
+    final out = <int, List<String>>{};
+    for (final w in words) {
+      out.putIfAbsent(w.length, () => []).add(w);
+    }
+    return out;
   }
 
   static List<BoardWord>? _pickWords(

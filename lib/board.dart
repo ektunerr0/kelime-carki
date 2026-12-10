@@ -152,9 +152,10 @@ class Board {
   /// Sorulan bir kelime kendi yolundan başka bir yoldan okunabiliyorsa o da sayılır.
   Set<String> extraWords() => _extraWords(rows, cols, letters, {
         for (final w in words) w.word: w.path.toSet(),
-      });
+      }).keys.toSet();
 
-  static Set<String> _extraWords(
+  /// Kaçak kelime -> geçtiği petekler.
+  static Map<String, Set<int>> _extraWords(
     int rows,
     int cols,
     List<String> letters,
@@ -163,7 +164,7 @@ class Board {
     final n = rows * cols;
     final nbrs = [for (var i = 0; i < n; i++) neighborsOf(i, rows, cols)];
     final codes = [for (final l in letters) l.isEmpty ? 0 : l.codeUnitAt(0)];
-    final found = <String>{};
+    final found = <String, Set<int>>{};
     final path = <int>[];
     final inPath = List<bool>.filled(n, false);
 
@@ -175,7 +176,9 @@ class Board {
       final w = nx.word;
       if (w != null) {
         final t = targets[w];
-        if (t == null || t.length != path.length || !path.every(t.contains)) found.add(w);
+        if (t == null || t.length != path.length || !path.every(t.contains)) {
+          found.putIfAbsent(w, () => <int>{}).addAll(path);
+        }
       }
       for (final j in nbrs[i]) {
         if (!inPath[j]) dfs(j, nx);
@@ -193,70 +196,113 @@ class Board {
 
   /// Bölüm için rastgele bir tahta üretir.
   /// - Şekil, bölüme uygun şekiller arasından rastgele seçilir.
-  /// - [exclude] içindeki (yakın zamanda çıkmış) kelimeler mümkünse kullanılmaz.
-  /// - Sorulan kelimeler dışında yan yana anlamlı bir kelime oluşmaması için
-  ///   kelimeler değiştirilip yönleri çevrilerek tahta iyileştirilir.
+  /// - 1. aşama: sorulan kelimeler dışında yan yana anlamlı kelime kalmayana kadar
+  ///   kaçak kelimenin geçtiği peteklerdeki kelimeler değiştirilir / ters çevrilir.
+  /// - 2. aşama: tahta temizken, yakın zamanda çıkmış ([exclude]) kelimeler
+  ///   taze kelimelerle değiştirilir (temizlik bozulmadan).
   static Board generate(int level, {Set<String> exclude = const {}, int? seed}) {
     final shapes = LevelSpec.shapesFor(level);
-    final pool = poolFor(level);
-    final fresh = _bucket(pool.where((w) => !exclude.contains(w)).toList());
-    final fallback = _bucket(pool);
-    final allWords = _bucket([...kolayKelimeler, ...ortaKelimeler, ...zorKelimeler]);
-    final buckets = <int, List<String>>{};
-    for (var l = 3; l <= 7; l++) {
-      // Taze kelime azaldıysa tekrar eden kelimelere izin ver
-      var b = fresh[l] ?? const <String>[];
-      if (b.length < 40) b = fallback[l] ?? const <String>[];
-      if (b.length < 40) b = allWords[l] ?? const <String>[];
-      buckets[l] = b;
-    }
-
+    final buckets = _bucket(poolFor(level));
     final rng = math.Random(seed ?? level * 100003 + 17);
+
     Board? best;
-    var bestExtra = 1 << 30;
-    for (var restart = 0; restart < 24; restart++) {
+    var bestScore = 1 << 30;
+    for (var restart = 0; restart < 16; restart++) {
       final spec = shapes[rng.nextInt(shapes.length)];
       List<List<int>>? paths;
       for (var t = 0; t < 20 && paths == null; t++) {
         paths = _partition(spec, rng);
       }
       if (paths == null) continue;
-      final words = _pickWords(paths, buckets, rng);
-      if (words == null) continue;
 
-      final n = spec.rows * spec.cols;
-      final letters = List<String>.filled(n, '');
-      Map<String, Set<int>> apply() {
+      // Başlangıç kelimeleri: mümkünse taze kelimeler
+      final words = <BoardWord>[];
+      final used = <String>{};
+      for (final p in paths) {
+        final all = buckets[p.length]!.where((w) => !used.contains(w)).toList();
+        final fresh = all.where((w) => !exclude.contains(w)).toList();
+        final pick = fresh.isNotEmpty ? fresh : all;
+        final w = pick[rng.nextInt(pick.length)];
+        used.add(w);
+        words.add(BoardWord(w, rng.nextBool() ? p : p.reversed.toList()));
+      }
+      final owner = List<int>.filled(spec.rows * spec.cols, 0);
+      for (var k = 0; k < words.length; k++) {
+        for (final x in words[k].path) {
+          owner[x] = k;
+        }
+      }
+
+      final letters = List<String>.filled(spec.rows * spec.cols, '');
+      Map<String, Set<int>> check() {
         for (final bw in words) {
           for (var i = 0; i < bw.path.length; i++) {
             letters[bw.path[i]] = bw.word[i];
           }
         }
-        return {for (final bw in words) bw.word: bw.path.toSet()};
+        return _extraWords(spec.rows, spec.cols, letters, {
+          for (final bw in words) bw.word: bw.path.toSet(),
+        });
       }
 
-      var extra = _extraWords(spec.rows, spec.cols, letters, apply());
-      for (var it = 0; it < 800 && extra.isNotEmpty; it++) {
-        final k = rng.nextInt(words.length);
+      // 1. aşama: kaçak kelimeleri sıfırla
+      var extra = check();
+      for (var it = 0; it < 700 && extra.isNotEmpty; it++) {
+        final cells = <int>{for (final c in extra.values) ...c};
+        final involved = {for (final x in cells) owner[x]}.toList();
+        final k = rng.nextDouble() < 0.85
+            ? involved[rng.nextInt(involved.length)]
+            : rng.nextInt(words.length);
         final old = words[k];
-        if (rng.nextDouble() < 0.25) {
+        if (rng.nextDouble() < 0.2) {
           words[k] = BoardWord(old.word, old.path.reversed.toList());
         } else {
-          final used = {for (final w in words) w.word};
-          final cand = buckets[old.path.length]!.where((w) => !used.contains(w)).toList();
-          if (cand.isEmpty) continue;
-          words[k] = BoardWord(cand[rng.nextInt(cand.length)], old.path);
+          final inUse = {for (final w in words) w.word};
+          final all = buckets[old.path.length]!.where((w) => !inUse.contains(w)).toList();
+          if (all.isEmpty) continue;
+          final fresh = all.where((w) => !exclude.contains(w)).toList();
+          final pick = (fresh.isNotEmpty && rng.nextBool()) ? fresh : all;
+          words[k] = BoardWord(pick[rng.nextInt(pick.length)], old.path);
         }
-        final next = _extraWords(spec.rows, spec.cols, letters, apply());
+        final next = check();
         if (next.length <= extra.length) {
           extra = next;
         } else {
           words[k] = old;
-          apply();
+          check();
         }
       }
-      if (extra.length < bestExtra) {
-        bestExtra = extra.length;
+
+      // 2. aşama: temiz tahtada tekrar eden kelimeleri tazele
+      if (extra.isEmpty && exclude.isNotEmpty) {
+        for (var it = 0; it < 250; it++) {
+          final repeated = [
+            for (var k = 0; k < words.length; k++)
+              if (exclude.contains(words[k].word)) k,
+          ];
+          if (repeated.isEmpty) break;
+          final k = repeated[rng.nextInt(repeated.length)];
+          final old = words[k];
+          final inUse = {for (final w in words) w.word};
+          final fresh = buckets[old.path.length]!
+              .where((w) => !inUse.contains(w) && !exclude.contains(w))
+              .toList();
+          if (fresh.isEmpty) break;
+          words[k] = BoardWord(
+            fresh[rng.nextInt(fresh.length)],
+            rng.nextDouble() < 0.7 ? old.path : old.path.reversed.toList(),
+          );
+          if (check().isNotEmpty) {
+            words[k] = old;
+            check();
+          }
+        }
+      }
+
+      final repeats = words.where((w) => exclude.contains(w.word)).length;
+      final score = extra.length * 1000 + repeats;
+      if (score < bestScore) {
+        bestScore = score;
         best = Board(
           level: level,
           rows: spec.rows,
@@ -265,7 +311,7 @@ class Board {
           words: List.of(words),
         );
       }
-      if (bestExtra == 0) break;
+      if (bestScore < 1000 && (repeats == 0 || restart >= 2)) break;
     }
     if (best == null) throw StateError('Bölüm $level için tahta üretilemedi');
     return best;
@@ -275,26 +321,6 @@ class Board {
     final out = <int, List<String>>{};
     for (final w in words) {
       out.putIfAbsent(w.length, () => []).add(w);
-    }
-    return out;
-  }
-
-  static List<BoardWord>? _pickWords(
-    List<List<int>> paths,
-    Map<int, List<String>> buckets,
-    math.Random rng,
-  ) {
-    final used = <String>{};
-    final out = <BoardWord>[];
-    for (final p in paths) {
-      final pool = (buckets[p.length] ?? const <String>[])
-          .where((w) => !used.contains(w))
-          .toList();
-      if (pool.isEmpty) return null;
-      final w = pool[rng.nextInt(pool.length)];
-      used.add(w);
-      final path = rng.nextBool() ? p : p.reversed.toList();
-      out.add(BoardWord(w, path));
     }
     return out;
   }

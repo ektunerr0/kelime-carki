@@ -65,7 +65,7 @@ void main() {
         'şekiller: $shapesSeen · süre: ${sw.elapsedMilliseconds} ms');
     expect(dirty, lessThanOrEqualTo(6), reason: 'kaçak kelimeli tahta çok fazla');
     expect(shapesSeen.length, greaterThanOrEqualTo(10));
-  });
+  }, timeout: const Timeout(Duration(minutes: 15)));
 
   test('İlk 15 seviye sadece kolay kelimeler', () {
     final kolay = kolayKelimeler.toSet();

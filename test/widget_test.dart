@@ -25,8 +25,10 @@ void main() {
     final sw = Stopwatch()..start();
     for (var level = 1; level <= 300; level++) {
       final b = Board.generate(level, exclude: recent.toSet(), seed: level * 31 + 7);
-      final spec = LevelSpec.shapesFor(level)
-          .firstWhere((sp) => sp.rows == b.rows && sp.cols == b.cols);
+      final specs = LevelSpec.shapesFor(level).where((sp) => sp.rows == b.rows && sp.cols == b.cols).toList();
+      expect(specs, isNotEmpty, reason: 'bilinmeyen şekil @ $level');
+      final minLen = specs.map((sp) => sp.minLen).reduce((a, c) => a < c ? a : c);
+      final maxLen = specs.map((sp) => sp.maxLen).reduce((a, c) => a > c ? a : c);
       shapesSeen.add('${b.rows}x${b.cols}');
       final extra = b.extraWords();
       if (extra.isNotEmpty) {
@@ -41,7 +43,7 @@ void main() {
         expect(words.add(w.word), isTrue, reason: 'aynı tahtada tekrar @ $level');
         if (last50.contains(w.word)) repeatsWithin50++;
         expect(w.path.length, w.word.length);
-        expect(w.word.length, inInclusiveRange(spec.minLen, spec.maxLen));
+        expect(w.word.length, inInclusiveRange(minLen, maxLen));
         for (var i = 0; i < w.path.length; i++) {
           expect(b.letters[w.path[i]], w.word[i]);
           expect(covered.add(w.path[i]), isTrue, reason: 'çakışan hücre @ $level');

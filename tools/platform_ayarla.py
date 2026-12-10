@@ -34,6 +34,22 @@ def patch_android():
                          "    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n")
                 t = re.sub(r"^android\s*\{\s*\n", lambda mm: mm.group(0) + block, t, count=1, flags=re.M)
             open(g, "w", encoding="utf-8").write(t)
+    # R8 (kod küçültücü) reklam SDK'sının kullandığı WorkManager/Room sınıflarını silmesin
+    with open("android/app/proguard-rules.pro", "w", encoding="utf-8") as f:
+        f.write(
+            "-keep class androidx.work.** { *; }\n"
+            "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n"
+            "-keep class androidx.room.** { *; }\n"
+            "-keep class androidx.startup.** { *; }\n"
+            "-keep class com.google.android.gms.ads.** { *; }\n"
+            "-dontwarn com.google.android.gms.**\n"
+        )
+    gp = "android/gradle.properties"
+    if os.path.exists(gp):
+        t = open(gp, encoding="utf-8").read()
+        if "android.enableR8.fullMode" not in t:
+            t = t.rstrip("\n") + "\nandroid.enableR8.fullMode=false\n"
+            open(gp, "w", encoding="utf-8").write(t)
     print("Android ayarlandı")
 
 

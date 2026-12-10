@@ -8,6 +8,7 @@ on:
       - 'tools/gorsel_indir.py'
       - 'tools/enstruman_gorselleri.json'
       - '.github/workflows/gorsel_ara.yml'
+      - '.github/workflows/cokme_testi.yml'
       - 'OKU_BENI.md'
   workflow_dispatch:
 

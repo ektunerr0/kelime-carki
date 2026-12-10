@@ -19,28 +19,21 @@ class LevelSpec {
   final int maxLen;
 
   /// Bölüme göre kullanılabilecek şekiller (satır × sütun). Hepsi DİKEY:
-  /// satır sayısı sütun sayısından az değildir (ör. 4×3 = 4 satır, 3 sütun).
+  /// satır sayısı sütun sayısından az değildir (ör. 5×4 = 5 satır, 4 sütun); en dar tahta 4 sütun.
   /// Her bölümde bunlardan biri rastgele seçilir (en fazla 30 petek).
   static List<LevelSpec> shapesFor(int level) {
     if (level <= 3) {
-      return const [LevelSpec(4, 3, 3, 4), LevelSpec(5, 3, 3, 5)];
+      return const [LevelSpec(4, 4, 3, 4)];
     }
     if (level <= 10) {
-      return const [
-        LevelSpec(4, 3, 3, 4), LevelSpec(5, 3, 3, 5), LevelSpec(6, 3, 3, 5),
-        LevelSpec(5, 4, 3, 5), LevelSpec(4, 4, 3, 5),
-      ];
+      return const [LevelSpec(4, 4, 3, 5), LevelSpec(5, 4, 3, 5)];
     }
     if (level <= 25) {
-      return const [
-        LevelSpec(5, 4, 3, 5), LevelSpec(6, 3, 3, 5), LevelSpec(7, 3, 3, 5),
-        LevelSpec(6, 4, 4, 6), LevelSpec(5, 5, 3, 6),
-      ];
+      return const [LevelSpec(5, 4, 3, 5), LevelSpec(6, 4, 4, 6), LevelSpec(5, 5, 3, 6)];
     }
     if (level <= 60) {
       return const [
-        LevelSpec(6, 4, 4, 6), LevelSpec(7, 4, 4, 6), LevelSpec(7, 3, 3, 5),
-        LevelSpec(6, 5, 4, 6), LevelSpec(5, 5, 3, 6),
+        LevelSpec(6, 4, 4, 6), LevelSpec(7, 4, 4, 6), LevelSpec(6, 5, 4, 6), LevelSpec(5, 5, 3, 6),
       ];
     }
     return const [

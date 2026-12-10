@@ -18,6 +18,9 @@ import 'theme.dart';
 const int levelReward = 20;
 const int stageReward = 200;
 
+/// İlk bu kadar bölümde hiç reklam gösterilmez.
+const int adFreeLevels = 5;
+
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
 
@@ -324,7 +327,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       await _showLevelDone(level, reward);
     }
     if (!mounted) return;
-    if (!storage.starterBought) await Ads.instance.showInterstitial();
+    // İlk $adFreeLevels bölüm reklamsız
+    if (!storage.starterBought && level > adFreeLevels) await Ads.instance.showInterstitial();
     if (!mounted) return;
     setState(() => _loadLevel(level + 1));
   }
@@ -516,7 +520,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   ),
                 ),
               ),
-              const AdBanner(),
+              if (_board.level > adFreeLevels) const AdBanner(),
             ],
           ),
         ),

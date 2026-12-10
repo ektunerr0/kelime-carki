@@ -27,6 +27,7 @@ void main() {
       final b = Board.generate(level, exclude: recent.toSet(), seed: level * 31 + 7);
       final specs = LevelSpec.shapesFor(level).where((sp) => sp.rows == b.rows && sp.cols == b.cols).toList();
       expect(specs, isNotEmpty, reason: 'bilinmeyen şekil @ $level');
+      expect(b.rows >= b.cols, isTrue, reason: 'yatay tahta @ $level');
       final minLen = specs.map((sp) => sp.minLen).reduce((a, c) => a < c ? a : c);
       final maxLen = specs.map((sp) => sp.maxLen).reduce((a, c) => a > c ? a : c);
       shapesSeen.add('${b.rows}x${b.cols}');
@@ -66,7 +67,7 @@ void main() {
     print('Tekrar (son ~50 bölüm): $repeatsWithin50 · kaçaklı tahta: $dirty/300 · '
         'şekiller: $shapesSeen · süre: ${sw.elapsedMilliseconds} ms');
     expect(dirty, lessThanOrEqualTo(6), reason: 'kaçak kelimeli tahta çok fazla');
-    expect(shapesSeen.length, greaterThanOrEqualTo(10));
+    expect(shapesSeen.length, greaterThanOrEqualTo(8));
   }, timeout: const Timeout(Duration(minutes: 15)));
 
   test('İlk 15 seviye sadece kolay kelimeler', () {

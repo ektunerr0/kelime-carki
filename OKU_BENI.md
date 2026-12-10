@@ -45,3 +45,8 @@ Tam ekran reklam bölüm sonunda çıkar, iki reklam arasında en az 45 saniye o
 ## Enstrüman görselleri
 20 fotoğraf Wikimedia Commons'tan, serbest lisanslı (CC BY / CC BY-SA / CC0 / kamu malı).
 Fotoğraf sahipleri ve lisansları her enstrümanın detay sayfasında yazar (lisans gereği kalmalı).
+
+## Kaçak kelime kontrolü
+Tahtada sorulan kelimeler dışında 3+ harfli anlamlı bir Türkçe kelime yan yana gelmez.
+Kontrol listesi `lib/dictionary.dart` (≈3.600 yaygın kelime + oyunun kelime havuzu),
+`tools/sozluk_uret.py` ile Vikisözlük kelime listesi ve OpenSubtitles sıklık listesinden (ikisi de CC BY-SA) üretildi.

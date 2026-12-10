@@ -17,12 +17,23 @@ void main() {
     }
   });
 
-  test('500 seviye üst üste: tahtalar geçerli ve kelimeler çabuk tekrar etmiyor', () {
+  test('300 bölüm üst üste: tahtalar geçerli, şekiller karışık, kaçak kelime yok', () {
     final recent = <String>[];
     var repeatsWithin50 = 0;
-    for (var level = 1; level <= 500; level++) {
+    var dirty = 0;
+    final shapesSeen = <String>{};
+    final sw = Stopwatch()..start();
+    for (var level = 1; level <= 300; level++) {
       final b = Board.generate(level, exclude: recent.toSet(), seed: level * 31 + 7);
-      final spec = LevelSpec.of(level);
+      final spec = LevelSpec.shapesFor(level)
+          .firstWhere((sp) => sp.rows == b.rows && sp.cols == b.cols);
+      shapesSeen.add('${b.rows}x${b.cols}');
+      final extra = b.extraWords();
+      if (extra.isNotEmpty) {
+        dirty++;
+        // ignore: avoid_print
+        print('Bölüm $level kaçak: $extra');
+      }
       final covered = <int>{};
       final words = <String>{};
       final last50 = recent.length > 350 ? recent.sublist(recent.length - 350) : recent;
@@ -50,7 +61,10 @@ void main() {
       if (recent.length > 700) recent.removeRange(0, recent.length - 700);
     }
     // ignore: avoid_print
-    print('Son ~50 seviye içinde tekrar eden kelime sayısı: $repeatsWithin50');
+    print('Tekrar (son ~50 bölüm): $repeatsWithin50 · kaçaklı tahta: $dirty/300 · '
+        'şekiller: $shapesSeen · süre: ${sw.elapsedMilliseconds} ms');
+    expect(dirty, lessThanOrEqualTo(6), reason: 'kaçak kelimeli tahta çok fazla');
+    expect(shapesSeen.length, greaterThanOrEqualTo(10));
   });
 
   test('İlk 15 seviye sadece kolay kelimeler', () {

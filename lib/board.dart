@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'dictionary.dart';
 import 'words.dart';
 
 /// Bir kelime ve tahtadaki petek yolu (hücre indeksleri, sırayla).
@@ -9,7 +10,7 @@ class BoardWord {
   final List<int> path;
 }
 
-/// Seviyenin tahta boyutu ve kelime uzunlukları.
+/// Bir tahta şekli: satır × sütun ve kelime uzunluk aralığı.
 class LevelSpec {
   const LevelSpec(this.rows, this.cols, this.minLen, this.maxLen);
   final int rows;
@@ -17,14 +18,41 @@ class LevelSpec {
   final int minLen;
   final int maxLen;
 
-  static LevelSpec of(int level) {
-    if (level <= 3) return const LevelSpec(3, 4, 3, 4);
-    if (level <= 7) return const LevelSpec(4, 4, 3, 5);
-    if (level <= 12) return const LevelSpec(5, 4, 3, 5);
-    if (level <= 20) return const LevelSpec(5, 5, 3, 6);
-    if (level <= 35) return const LevelSpec(6, 5, 4, 6);
-    return const LevelSpec(6, 6, 4, 7);
+  /// Bölüme göre kullanılabilecek şekiller. Her bölümde bunlardan biri rastgele
+  /// seçilir: kare, yatık ve dik dikdörtgenler karışık gelir (en fazla 30 petek).
+  static List<LevelSpec> shapesFor(int level) {
+    if (level <= 3) {
+      return const [LevelSpec(3, 4, 3, 4), LevelSpec(4, 3, 3, 4), LevelSpec(3, 5, 3, 5), LevelSpec(5, 3, 3, 5)];
+    }
+    if (level <= 10) {
+      return const [
+        LevelSpec(4, 4, 3, 5), LevelSpec(3, 6, 3, 5), LevelSpec(5, 3, 3, 5),
+        LevelSpec(4, 5, 3, 5), LevelSpec(5, 4, 3, 5),
+      ];
+    }
+    if (level <= 25) {
+      return const [
+        LevelSpec(4, 5, 3, 5), LevelSpec(5, 4, 3, 5), LevelSpec(5, 5, 3, 6),
+        LevelSpec(4, 6, 3, 6), LevelSpec(6, 4, 4, 6), LevelSpec(6, 3, 3, 5),
+      ];
+    }
+    if (level <= 60) {
+      return const [
+        LevelSpec(5, 5, 3, 6), LevelSpec(4, 6, 3, 6), LevelSpec(6, 4, 4, 6),
+        LevelSpec(7, 4, 4, 6), LevelSpec(6, 5, 4, 6), LevelSpec(5, 6, 4, 6),
+      ];
+    }
+    return const [
+      LevelSpec(6, 5, 4, 6), LevelSpec(5, 6, 4, 6), LevelSpec(7, 4, 5, 7),
+      LevelSpec(7, 4, 4, 6), LevelSpec(6, 4, 4, 6), LevelSpec(5, 5, 4, 7),
+    ];
   }
+}
+
+/// Tahtada istemeden oluşan kelimeleri bulmak için harf ağacı.
+class _Trie {
+  final Map<int, _Trie> next = {};
+  String? word;
 }
 
 /// Altıgen (bal peteği) tahta. Satırlar "tek satır sağa kaydırılmış" düzende.
@@ -103,42 +131,144 @@ class Board {
     return [...kolayKelimeler, ...ortaKelimeler, ...zorKelimeler];
   }
 
-  /// Seviye için rastgele bir tahta üretir. [exclude] içindeki (yakın zamanda
-  /// çıkmış) kelimeler mümkünse kullanılmaz.
+  static _Trie? _trieCache;
+
+  /// Anlamlı kelimeler: yaygın Türkçe kelimeler + oyunun bütün kelime havuzu.
+  static _Trie get _trie {
+    final cached = _trieCache;
+    if (cached != null) return cached;
+    final root = _Trie();
+    for (final w in [...anlamliKelimeler, ...kolayKelimeler, ...ortaKelimeler, ...zorKelimeler]) {
+      var t = root;
+      for (final c in w.codeUnits) {
+        t = t.next.putIfAbsent(c, () => _Trie());
+      }
+      t.word = w;
+    }
+    return _trieCache = root;
+  }
+
+  /// Sorulan kelimeler dışında tahtada yan yana okunabilen anlamlı kelimeler.
+  /// Sorulan bir kelime kendi yolundan başka bir yoldan okunabiliyorsa o da sayılır.
+  Set<String> extraWords() => _extraWords(rows, cols, letters, {
+        for (final w in words) w.word: w.path.toSet(),
+      });
+
+  static Set<String> _extraWords(
+    int rows,
+    int cols,
+    List<String> letters,
+    Map<String, Set<int>> targets,
+  ) {
+    final n = rows * cols;
+    final nbrs = [for (var i = 0; i < n; i++) neighborsOf(i, rows, cols)];
+    final codes = [for (final l in letters) l.isEmpty ? 0 : l.codeUnitAt(0)];
+    final found = <String>{};
+    final path = <int>[];
+    final inPath = List<bool>.filled(n, false);
+
+    void dfs(int i, _Trie node) {
+      final nx = node.next[codes[i]];
+      if (nx == null) return;
+      path.add(i);
+      inPath[i] = true;
+      final w = nx.word;
+      if (w != null) {
+        final t = targets[w];
+        if (t == null || t.length != path.length || !path.every(t.contains)) found.add(w);
+      }
+      for (final j in nbrs[i]) {
+        if (!inPath[j]) dfs(j, nx);
+      }
+      path.removeLast();
+      inPath[i] = false;
+    }
+
+    final root = _trie;
+    for (var i = 0; i < n; i++) {
+      dfs(i, root);
+    }
+    return found;
+  }
+
+  /// Bölüm için rastgele bir tahta üretir.
+  /// - Şekil, bölüme uygun şekiller arasından rastgele seçilir.
+  /// - [exclude] içindeki (yakın zamanda çıkmış) kelimeler mümkünse kullanılmaz.
+  /// - Sorulan kelimeler dışında yan yana anlamlı bir kelime oluşmaması için
+  ///   kelimeler değiştirilip yönleri çevrilerek tahta iyileştirilir.
   static Board generate(int level, {Set<String> exclude = const {}, int? seed}) {
-    final spec = LevelSpec.of(level);
+    final shapes = LevelSpec.shapesFor(level);
     final pool = poolFor(level);
-    final fresh = pool.where((w) => !exclude.contains(w)).toList();
-    final buckets = _bucket(fresh);
+    final fresh = _bucket(pool.where((w) => !exclude.contains(w)).toList());
     final fallback = _bucket(pool);
     final allWords = _bucket([...kolayKelimeler, ...ortaKelimeler, ...zorKelimeler]);
-    for (var l = spec.minLen; l <= spec.maxLen; l++) {
+    final buckets = <int, List<String>>{};
+    for (var l = 3; l <= 7; l++) {
       // Taze kelime azaldıysa tekrar eden kelimelere izin ver
-      if ((buckets[l]?.length ?? 0) < 12) buckets[l] = fallback[l] ?? allWords[l] ?? [];
-      if (buckets[l]!.length < 12) buckets[l] = allWords[l] ?? [];
+      var b = fresh[l] ?? const <String>[];
+      if (b.length < 40) b = fallback[l] ?? const <String>[];
+      if (b.length < 40) b = allWords[l] ?? const <String>[];
+      buckets[l] = b;
     }
-    final baseSeed = seed ?? level * 100003;
-    for (var attempt = 0; attempt < 500; attempt++) {
-      final rng = math.Random(baseSeed + attempt * 7919 + 17);
-      final paths = _partition(spec, rng);
+
+    final rng = math.Random(seed ?? level * 100003 + 17);
+    Board? best;
+    var bestExtra = 1 << 30;
+    for (var restart = 0; restart < 24; restart++) {
+      final spec = shapes[rng.nextInt(shapes.length)];
+      List<List<int>>? paths;
+      for (var t = 0; t < 20 && paths == null; t++) {
+        paths = _partition(spec, rng);
+      }
       if (paths == null) continue;
       final words = _pickWords(paths, buckets, rng);
       if (words == null) continue;
-      final letters = List<String>.filled(spec.rows * spec.cols, '');
-      for (final bw in words) {
-        for (var i = 0; i < bw.path.length; i++) {
-          letters[bw.path[i]] = bw.word[i];
+
+      final n = spec.rows * spec.cols;
+      final letters = List<String>.filled(n, '');
+      Map<String, Set<int>> apply() {
+        for (final bw in words) {
+          for (var i = 0; i < bw.path.length; i++) {
+            letters[bw.path[i]] = bw.word[i];
+          }
+        }
+        return {for (final bw in words) bw.word: bw.path.toSet()};
+      }
+
+      var extra = _extraWords(spec.rows, spec.cols, letters, apply());
+      for (var it = 0; it < 800 && extra.isNotEmpty; it++) {
+        final k = rng.nextInt(words.length);
+        final old = words[k];
+        if (rng.nextDouble() < 0.25) {
+          words[k] = BoardWord(old.word, old.path.reversed.toList());
+        } else {
+          final used = {for (final w in words) w.word};
+          final cand = buckets[old.path.length]!.where((w) => !used.contains(w)).toList();
+          if (cand.isEmpty) continue;
+          words[k] = BoardWord(cand[rng.nextInt(cand.length)], old.path);
+        }
+        final next = _extraWords(spec.rows, spec.cols, letters, apply());
+        if (next.length <= extra.length) {
+          extra = next;
+        } else {
+          words[k] = old;
+          apply();
         }
       }
-      return Board(
-        level: level,
-        rows: spec.rows,
-        cols: spec.cols,
-        letters: letters,
-        words: words,
-      );
+      if (extra.length < bestExtra) {
+        bestExtra = extra.length;
+        best = Board(
+          level: level,
+          rows: spec.rows,
+          cols: spec.cols,
+          letters: List.of(letters),
+          words: List.of(words),
+        );
+      }
+      if (bestExtra == 0) break;
     }
-    throw StateError('Seviye $level için tahta üretilemedi');
+    if (best == null) throw StateError('Bölüm $level için tahta üretilemedi');
+    return best;
   }
 
   static Map<int, List<String>> _bucket(List<String> words) {

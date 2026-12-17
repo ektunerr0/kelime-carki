@@ -20,7 +20,7 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
-const double _headerH = 112;
+const double _headerH = 128;
 const double _rowH = 74;
 const int _perRow = 5;
 const double _sectionH = _headerH + (levelsPerStage / _perRow) * _rowH + 40;

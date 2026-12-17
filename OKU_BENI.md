@@ -5,8 +5,8 @@ Harfler bal peteği gibi iç içe altıgenlerde durur. Parmağını komşu petek
 
 - Kaydırırken petekler **sarı** yanar; kelime doğruysa **yeşil**, yanlışsa **kırmızı** olur ve titrer.
 - Her seviye rastgele kelimelerle üretilir, seviye sınırı yoktur. Tahta seviye ilerledikçe büyür (12 → 36 petek).
-- **Jokerler:** Harf (20 altın) – bir kelimenin sıradaki harfi · İlk Harfler (40) – bütün kelimelerin ilk harfi · Kelime (60) – bir kelimeyi bulur.
-- Seviye başına +20 altın, ilerleme otomatik kaydedilir.
+- **Jokerler:** Harf (20 çip) – bir kelimenin sıradaki harfi · İlk Harfler (40) – bütün kelimelerin ilk harfi · Kelime (60) – bir kelimeyi bulur.
+- Seviye başına +20 çip, ilerleme otomatik kaydedilir.
 
 ## APK (Android)
 Her GitHub yüklemesinde APK otomatik derlenir: **Releases** sayfasından indir.
@@ -28,19 +28,28 @@ Her GitHub yüklemesinde APK otomatik derlenir: **Releases** sayfasından indir.
 ## Mağaza ürünleri (Play Console ve App Store Connect'te aynı kimliklerle aç)
 | Kimlik | Tür | İçerik |
 |---|---|---|
-| `baslangic_paketi` | Tek seferlik (non-consumable) | 1500 çip + tam ekran reklamlar kalkar |
-| `cip_250` | Tüketilebilir | 250 çip |
-| `cip_700` | Tüketilebilir | 700 çip |
-| `cip_1500` | Tüketilebilir | 1500 çip |
-| `cip_4000` | Tüketilebilir | 4000 çip |
+| `petek_baslangic_paketi` | Tek seferlik (non-consumable) | 1000 çip + tam ekran reklamlar kalkar |
+| `petek_cip_250` | Tüketilebilir | 250 çip |
+| `petek_cip_1200` | Tüketilebilir | 1200 çip |
+| `petek_cip_3000` | Tüketilebilir | 3000 çip |
+| `petek_cip_7500` | Tüketilebilir | 7500 çip |
 
+Paketler Harf Kaydır ile aynı. Kimliklerin başındaki `petek_`, aynı hesaptaki Harf Kaydır ürünleriyle çakışmasın diye var.
+Harf Kaydır'ın fiyat planı: başlangıç 49,99 TL · 250 çip 29,99 · 1200 çip 79,99 · 3000 çip 149,99 · 7500 çip 299,99.
 Fiyatları mağaza panelinde sen belirlersin, oyun mağazanın gösterdiği fiyatı yazar.
 
 ## Reklamlar (AdMob)
 Şu an **Google test reklamları** gösteriliyor. Yayından önce:
-- Banner ve tam ekran reklam kimliklerini `lib/ads.dart` içine,
+- Banner, tam ekran ve ödüllü reklam kimliklerini `lib/ads.dart` içine,
 - AdMob uygulama kimliklerini `tools/platform_ayarla.py` içine yaz.
 Tam ekran reklam bölüm sonunda çıkar, iki reklam arasında en az 45 saniye olur. Başlangıç paketi alan görmez.
+
+**Ödüllü reklam:** oyuncu isterse izler; +20 çip ya da bölüm ödülünün 2 katı. Günde en çok 10 kez.
+
+## Tasarım (Harf Kaydır ile ortak)
+Renkler, butonlar, pencereler `lib/theme.dart`; harf taşları `lib/tiles.dart`; sesler `assets/sounds` (`tools/ses_uret.py`).
+Simge çizimi `assets/icon/icon_kaynak.svg` ("B" yazı tipi = Baloo 2 ExtraBold).
+Ekran görüntüleri: `flutter test --update-goldens test_ekran` → `test_ekran/cikti/`.
 
 ## Enstrüman görselleri
 20 fotoğraf Wikimedia Commons'tan, serbest lisanslı (CC BY / CC BY-SA / CC0 / kamu malı).

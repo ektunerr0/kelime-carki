@@ -310,8 +310,8 @@ class _CandyButtonState extends State<CandyButton> {
                     children: [
                       // üstte parlama
                       Positioned(
-                        left: widget.radius * 0.6,
-                        right: widget.radius * 0.6,
+                        left: math.min(widget.radius * 0.6, widget.height * 0.22),
+                        right: math.min(widget.radius * 0.6, widget.height * 0.22),
                         top: 3,
                         height: widget.height * 0.36,
                         child: DecoratedBox(
@@ -362,6 +362,7 @@ class RoundButton extends StatelessWidget {
         height: size,
         radius: size / 2,
         depth: 4,
+        padding: 0,
         child: Icon(icon, color: AppColors.goldLight, size: size * 0.52),
       );
 }

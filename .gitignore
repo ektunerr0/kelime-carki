@@ -7,3 +7,6 @@ build/
 *.iml
 .DS_Store
 pubspec.lock
+
+test_ekran/cikti/
+test_ekran/failures/

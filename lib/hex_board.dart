@@ -154,12 +154,33 @@ class _HexBoardState extends State<HexBoard> {
                             _centers[i] +
                                 Offset(widget.mode == SelectMode.wrong ? shakeDx : 0, 0),
                         ],
-                        color: _modeColor(widget.mode).withValues(alpha: 0.55),
-                        width: _radius * 0.3,
+                        color: _lineColor(widget.mode).withValues(alpha: 0.75),
+                        width: _radius * 0.22,
                       ),
                     ),
                   ),
                 ),
+                // Seçili harfler çizginin üstünde kalsın, okunsun.
+                for (final i in selected)
+                  Positioned(
+                    left: _centers[i].dx - cellW / 2 + (widget.mode == SelectMode.wrong ? shakeDx : 0),
+                    top: _centers[i].dy - _radius,
+                    width: cellW,
+                    height: _radius * 2,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Text(
+                          board.letters[i],
+                          style: TextStyle(
+                            fontSize: _radius * 0.84,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                            color: widget.mode == SelectMode.selecting ? AppColors.ink : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             );
           },
@@ -168,10 +189,10 @@ class _HexBoardState extends State<HexBoard> {
     });
   }
 
-  Color _modeColor(SelectMode m) => switch (m) {
-        SelectMode.correct => AppColors.correct,
-        SelectMode.wrong => AppColors.wrong,
-        _ => AppColors.selecting,
+  Color _lineColor(SelectMode m) => switch (m) {
+        SelectMode.correct => const Color(0xFF1F7A41),
+        SelectMode.wrong => const Color(0xFF8E1B1B),
+        _ => AppColors.goldDark,
       };
 
   Widget _buildCell(int i, List<int> selected, double shakeDx) {
@@ -232,7 +253,7 @@ class _HexBoardState extends State<HexBoard> {
             ),
             child: Center(
               child: Text(
-                board.letters[i],
+                inSel ? '' : board.letters[i],
                 style: TextStyle(
                   fontSize: _radius * 0.78,
                   fontWeight: FontWeight.w800,

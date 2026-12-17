@@ -100,7 +100,7 @@ class _FreeChipsTileState extends State<FreeChipsTile> {
                         style: const TextStyle(
                             color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
                     Text(
-                      left > 0 ? 'Kısa bir reklam izle · bugün $left hak' : 'Bugünlük hakların bitti',
+                      left > 0 ? 'Reklam izle · bugün $left hak' : 'Bugünlük hakların bitti',
                       style: const TextStyle(color: Colors.white60, fontSize: 12),
                     ),
                   ],

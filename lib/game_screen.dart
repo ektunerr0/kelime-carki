@@ -11,9 +11,13 @@ import 'collection_screen.dart';
 import 'hex_board.dart';
 import 'instruments.dart';
 import 'jokers.dart';
+import 'reward.dart';
+import 'sfx.dart';
 import 'shop_screen.dart';
 import 'storage.dart';
 import 'theme.dart';
+import 'tiles.dart';
+import 'widgets.dart';
 
 const int levelReward = 20;
 const int stageReward = 200;
@@ -38,7 +42,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   SelectMode _mode = SelectMode.none;
   bool _busy = false;
   String? _toast;
-  Color _toastColor = Colors.black45;
   Timer? _toastTimer;
   Timer? _spotTimer;
 
@@ -112,12 +115,9 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     storage.setHints(_board.level, _hints);
   }
 
-  void _showToast(String text, {Color color = Colors.black45}) {
+  void _showToast(String text) {
     _toastTimer?.cancel();
-    setState(() {
-      _toast = text;
-      _toastColor = color;
-    });
+    setState(() => _toast = text);
     _toastTimer = Timer(const Duration(milliseconds: 1600), () {
       if (mounted) setState(() => _toast = null);
     });
@@ -162,6 +162,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   void _markCorrect(int wordIndex, List<int> path) {
     HapticFeedback.mediumImpact();
+    Sfx.play('dogru');
     _busy = true;
     setState(() {
       _selection = path;
@@ -183,6 +184,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   void _markWrong(List<int> path, String? message) {
     HapticFeedback.heavyImpact();
+    Sfx.play('yanlis');
     _busy = true;
     setState(() {
       _selection = path;
@@ -218,27 +220,56 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _notEnoughChips(Joker j) async {
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.bgTop,
-        title: const Text('Çipin yetmiyor', textAlign: TextAlign.center),
-        content: Text(
-          '${j.label} jokeri için ${j.cost} çip gerekli.\nMağazadan çip alabilirsin.',
-          textAlign: TextAlign.center,
+    final go = await showGameDialog<String>(
+      context,
+      builder: (ctx) => GameDialogFrame(
+        title: 'ÇİPİN YETMİYOR',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconBadge(icon: j.icon, size: 44),
+                const SizedBox(width: 12),
+                const ChipIcon(size: 30),
+                const SizedBox(width: 4),
+                Text('${j.cost}', style: display(26)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${j.label} jokeri için ${j.cost} çip gerekli. Kısa bir reklam izleyerek ya da mağazadan çip alabilirsin.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.3),
+            ),
+            const SizedBox(height: 16),
+            RewardedButton(
+              label: 'İzle  +${GameStorage.rewardedChips}',
+              onPressed: () => Navigator.pop(ctx, 'ad'),
+            ),
+            const SizedBox(height: 10),
+            CandyButton.label('Mağaza',
+                width: double.infinity,
+                icon: Icons.storefront_rounded,
+                onTap: () => Navigator.pop(ctx, 'shop')),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Vazgeç', style: TextStyle(color: Colors.white60, fontSize: 15)),
+            ),
+          ],
         ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.ink),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Mağaza'),
-          ),
-        ],
       ),
     );
-    if (go == true) _openShop();
+    if (!mounted) return;
+    if (go == 'shop') _openShop();
+    if (go == 'ad') {
+      final ok = await watchAdForChips(GameStorage.rewardedChips);
+      if (!mounted) return;
+      setState(() {});
+      _showToast(ok ? '+${GameStorage.rewardedChips} çip kazandın!' : 'Reklam tamamlanmadı');
+    }
   }
 
   Future<void> _useJoker(Joker j) async {
@@ -250,6 +281,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     if (!await _pay(j)) return;
     if (!mounted) return;
     HapticFeedback.lightImpact();
+    Sfx.play('bonus', volume: 0.7);
     switch (j) {
       case Joker.harf:
         _revealNextLetter(_pickWordForHint());
@@ -321,157 +353,20 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     if (!mounted) return;
     setState(() {});
 
-    if (stageEnd) {
-      await _showStageReward(stage);
-    } else {
-      await _showLevelDone(level, reward);
+    Sfx.play('kazandin');
+    final doubled = await showGameDialog<bool>(
+      context,
+      dismissible: false,
+      builder: (ctx) => WinDialog(level: level, reward: reward, stage: stageEnd ? stage : null),
+    );
+    if (!mounted) return;
+    // İlk $adFreeLevels bölüm reklamsız. Oyuncu ödülü katlamak için zaten
+    // reklam izlediyse ikinci reklam gösterilmez.
+    if (doubled != true && !storage.starterBought && level > adFreeLevels) {
+      await Ads.instance.showInterstitial();
     }
     if (!mounted) return;
-    // İlk $adFreeLevels bölüm reklamsız
-    if (!storage.starterBought && level > adFreeLevels) await Ads.instance.showInterstitial();
-    if (!mounted) return;
     setState(() => _loadLevel(level + 1));
-  }
-
-  Future<void> _showLevelDone(int level, int reward) {
-    return _popup(
-      children: [
-        const Text('🐝', style: TextStyle(fontSize: 48)),
-        const SizedBox(height: 8),
-        const Text('Harika!',
-            style: TextStyle(color: AppColors.gold, fontSize: 30, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 8),
-        Text('Bölüm $level tamamlandı', style: const TextStyle(color: Colors.white, fontSize: 17)),
-        const SizedBox(height: 10),
-        _rewardRow(reward),
-        const SizedBox(height: 14),
-        _stageProgress(level + 1),
-      ],
-      button: 'Sonraki Bölüm',
-    );
-  }
-
-  Future<void> _showStageReward(int stage) {
-    final ins = instrumentForStage(stage);
-    return _popup(
-      children: [
-        Text('$stage. DURAK TAMAMLANDI!',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.gold, fontSize: 22, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 14),
-        if (ins != null) ...[
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 1200),
-            curve: Curves.elasticOut,
-            builder: (context, t, child) => Transform.scale(
-              scale: 0.3 + 0.7 * t,
-              child: Transform.rotate(angle: (1 - t) * -0.5, child: child),
-            ),
-            child: Container(
-              width: 210,
-              height: 230,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(color: AppColors.gold.withValues(alpha: 0.7), blurRadius: 30, spreadRadius: 4),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: InstrumentImage(instrument: ins),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(ins.name,
-              style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
-          const Text('koleksiyonuna eklendi!', style: TextStyle(color: Colors.white70, fontSize: 15)),
-        ] else
-          const Text('Bütün enstrümanları topladın! 🏆',
-              textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18)),
-        const SizedBox(height: 12),
-        _rewardRow(levelReward + stageReward),
-      ],
-      button: 'Devam',
-    );
-  }
-
-  Widget _rewardRow(int chips) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const ChipIcon(size: 26),
-          const SizedBox(width: 6),
-          Text('+$chips çip',
-              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-        ],
-      );
-
-  Widget _stageProgress(int nextLevel) {
-    final stage = stageOf(nextLevel);
-    final done = (nextLevel - 1) % levelsPerStage;
-    final ins = instrumentForStage(stage);
-    return Column(
-      children: [
-        Text(
-          ins == null ? '$stage. durak: $done / $levelsPerStage' : '${ins.name} için: $done / $levelsPerStage',
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: done / levelsPerStage,
-            minHeight: 8,
-            backgroundColor: Colors.white12,
-            color: AppColors.gold,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _popup({required List<Widget> children, required String button}) {
-    return showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 350),
-      transitionBuilder: (ctx, anim, _, child) => ScaleTransition(
-        scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
-        child: child,
-      ),
-      pageBuilder: (ctx, _, __) => Center(
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            width: 310,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: AppColors.bgTop,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.gold, width: 2),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ...children,
-                const SizedBox(height: 18),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.gold,
-                    foregroundColor: AppColors.ink,
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                  ),
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text(button, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   // ---------------- Arayüz ----------------
@@ -530,25 +425,16 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   Widget _topBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 2, 8, 0),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-            onPressed: () => Navigator.of(context).pop(),
+          RoundButton(
+            icon: Icons.arrow_back_rounded,
+            size: 42,
+            onTap: () => Navigator.of(context).pop(),
           ),
-          Expanded(
-            child: Text(
-              'BÖLÜM ${_board.level}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text('Bölüm ${_board.level}', maxLines: 1, style: display(24))),
           ChipCounter(chips: storage.chips, onTap: _openShop),
         ],
       ),
@@ -561,26 +447,18 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     final done = (level - 1) % levelsPerStage;
     final ins = instrumentForStage(stage);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: Row(
         children: [
-          Text('$stage. Durak', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+          Text('$stage. durak',
+              style: const TextStyle(color: Colors.white60, fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: LinearProgressIndicator(
-                value: done / levelsPerStage,
-                minHeight: 6,
-                backgroundColor: Colors.white12,
-                color: AppColors.gold,
-              ),
-            ),
-          ),
+          Expanded(child: GoldBar(value: done / levelsPerStage, height: 9)),
           const SizedBox(width: 8),
-          const Icon(Icons.music_note, color: AppColors.gold, size: 14),
+          const Icon(Icons.music_note_rounded, color: AppColors.goldLight, size: 16),
           Text(ins?.name ?? 'Bonus',
-              style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700)),
+              style: const TextStyle(
+                  color: AppColors.goldLight, fontSize: 13, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -593,11 +471,16 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
         final lb = _board.words[b].word.length;
         return la != lb ? la.compareTo(lb) : a.compareTo(b);
       });
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
-      children: [for (final i in order) _wordChip(i)],
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+      decoration: panelDecoration(radius: 20),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 14,
+        runSpacing: 7,
+        children: [for (final i in order) _wordChip(i)],
+      ),
     );
   }
 
@@ -605,84 +488,94 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     final w = _board.words[i].word;
     final found = _found.contains(i);
     final shown = found ? w.length : (_hints[i] ?? 0);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-      decoration: BoxDecoration(
-        color: found ? AppColors.found : Colors.white10,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var k = 0; k < w.length; k++)
-            Container(
-              width: 20,
-              height: 24,
-              margin: const EdgeInsets.symmetric(horizontal: 1.5),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: found ? Colors.transparent : Colors.white12,
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-                child: Text(
-                  k < shown ? w[k] : '',
-                  key: ValueKey('$i-$k-${k < shown}'),
-                  style: TextStyle(
-                    color: found ? Colors.white : AppColors.hint,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
+    const size = 22.0;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var k = 0; k < w.length; k++)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 1),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+              child: LetterTile(
+                key: ValueKey('$i-$k-${found ? 'f' : k < shown ? 'r' : 'e'}'),
+                letter: k < shown ? w[k] : '',
+                size: size,
+                height: size * 1.1,
+                radius: size * 0.22,
+                fontScale: 0.68,
+                kind: found
+                    ? TileKind.green
+                    : k < shown
+                        ? TileKind.hint
+                        : TileKind.empty,
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 
   Widget _previewBar() {
     if (_selection.isNotEmpty) {
-      final word = _selection.map((i) => _board.letters[i]).join();
-      final color = switch (_mode) {
-        SelectMode.correct => AppColors.correct,
-        SelectMode.wrong => AppColors.wrong,
-        _ => AppColors.selecting,
-      };
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(22)),
-        child: Text(
-          word,
-          style: TextStyle(
-            color: _mode == SelectMode.selecting ? AppColors.ink : Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 3,
+      final bad = _mode == SelectMode.wrong;
+      final size = _selection.length > 8 ? 28.0 : 36.0;
+      return Opacity(
+        opacity: bad ? 0.75 : 1,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final i in _selection)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                  child: LetterTile(
+                    letter: _board.letters[i],
+                    size: size,
+                    kind: switch (_mode) {
+                      SelectMode.correct => TileKind.green,
+                      SelectMode.wrong => TileKind.cream,
+                      _ => TileKind.gold,
+                    },
+                  ),
+                ),
+            ],
           ),
         ),
       );
     }
     if (_toast != null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        decoration: BoxDecoration(color: _toastColor, borderRadius: BorderRadius.circular(20)),
-        child: Text(_toast!, style: const TextStyle(color: Colors.white, fontSize: 15)),
+      return TweenAnimationBuilder<double>(
+        key: ValueKey(_toast),
+        tween: Tween(begin: 0.6, end: 1),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutBack,
+        builder: (context, v, child) => Transform.scale(scale: v, child: child),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+          decoration: BoxDecoration(
+            color: AppColors.plumDeep.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.gold, width: 2),
+          ),
+          child: Text(_toast!,
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700, height: 1.2)),
+        ),
       );
     }
     return Text(
       '${_found.length} / ${_board.words.length} kelime',
-      style: const TextStyle(color: Colors.white70, fontSize: 15),
+      style: const TextStyle(
+          color: AppColors.goldLight, fontSize: 16, fontWeight: FontWeight.w700),
     );
   }
 
   Widget _jokerBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 2, 6, 8),
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
       child: Row(
         children: [for (final j in Joker.values) Expanded(child: _jokerButton(j))],
       ),
@@ -691,67 +584,237 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   Widget _jokerButton(Joker j) {
     final stock = storage.jokers(j.name);
+    const sub = TextStyle(
+        color: Color(0xFF8A5A2A), fontSize: 12, fontWeight: FontWeight.w700, height: 1.1);
     return Tooltip(
       message: j.info,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: Material(
-          color: Colors.white12,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => _useJoker(j),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Center(
-                    child: Column(
+        child: CandyButton(
+          onTap: () => _useJoker(j),
+          color: CandyColor.cream,
+          height: 64,
+          radius: 16,
+          padding: 4,
+          sound: false,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconBadge(icon: j.icon, size: 26),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  j == Joker.yagmur ? 'Yağmur' : j.label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800, height: 1.1),
+                ),
+              ),
+              stock > 0
+                  ? Text('$stock hak', style: sub)
+                  : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(j.icon, color: AppColors.gold, size: 26),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          child: Text(j.label, style: const TextStyle(color: Colors.white, fontSize: 11)),
-                        ),
-                        const SizedBox(height: 2),
-                        stock > 0
-                            ? const Text('BEDAVA',
-                                style: TextStyle(
-                                    color: AppColors.correct, fontSize: 10, fontWeight: FontWeight.w900))
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const ChipIcon(size: 12),
-                                  const SizedBox(width: 3),
-                                  Text('${j.cost}',
-                                      style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                                ],
-                              ),
+                        const ChipIcon(size: 11),
+                        const SizedBox(width: 2),
+                        Text('${j.cost}', style: sub),
                       ],
                     ),
-                  ),
-                ),
-                if (stock > 0)
-                  Positioned(
-                    right: -2,
-                    top: -6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.correct,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text('$stock',
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Bölüm ve durak sonu penceresi. Ödül reklam izlenerek katlandıysa true döner.
+class WinDialog extends StatefulWidget {
+  const WinDialog({super.key, required this.level, required this.reward, this.stage});
+  final int level;
+  final int reward;
+
+  /// Durak bittiyse durak numarası (enstrüman kazanılır), yoksa null.
+  final int? stage;
+
+  @override
+  State<WinDialog> createState() => _WinDialogState();
+}
+
+class _WinDialogState extends State<WinDialog> with SingleTickerProviderStateMixin {
+  bool _doubled = false;
+  bool _watching = false;
+  late final AnimationController _intro = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100))
+    ..forward();
+
+  int get reward => widget.reward;
+
+  @override
+  void initState() {
+    super.initState();
+    for (var k = 0; k < 3; k++) {
+      Future<void>.delayed(Duration(milliseconds: 250 + k * 220), () {
+        if (mounted) Sfx.play('cip', volume: 0.8);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
+
+  Future<void> _double() async {
+    setState(() => _watching = true);
+    final ok = await watchAdForChips(reward);
+    if (!mounted) return;
+    if (ok) Sfx.play('bonus');
+    setState(() {
+      _watching = false;
+      _doubled = ok;
+    });
+  }
+
+  Widget _star(int k, double size, double lift) {
+    final t = ((_intro.value - (0.15 + k * 0.2)) / 0.35).clamp(0.0, 1.0);
+    return Transform.translate(
+      offset: Offset(0, lift),
+      child: Transform.scale(
+        scale: Curves.elasticOut.transform(t),
+        child: Transform.rotate(angle: (1 - t) * -1.2, child: StarIcon(size: size)),
+      ),
+    );
+  }
+
+  /// Kazanılan enstrüman, dönerek büyür.
+  Widget _prize(Instrument ins) => Column(
+        children: [
+          AnimatedBuilder(
+            animation: _intro,
+            builder: (context, child) {
+              final t = Curves.elasticOut.transform(_intro.value);
+              return Transform.scale(
+                scale: 0.3 + 0.7 * t,
+                child: Transform.rotate(angle: (1 - t) * -0.5, child: child),
+              );
+            },
+            child: Container(
+              width: 190,
+              height: 200,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(color: AppColors.gold.withValues(alpha: 0.6), blurRadius: 28, spreadRadius: 2),
+                ],
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.goldLight, width: 3),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: InstrumentImage(instrument: ins),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(ins.name, style: display(28)),
+          const Text('koleksiyonuna eklendi!',
+              style: TextStyle(color: AppColors.goldLight, fontSize: 15, fontWeight: FontWeight.w700)),
+        ],
+      );
+
+  Widget _stageProgress(int nextLevel) {
+    final stage = stageOf(nextLevel);
+    final done = (nextLevel - 1) % levelsPerStage;
+    final ins = instrumentForStage(stage);
+    return Column(
+      children: [
+        Text(
+          ins == null ? '$stage. durak: $done / $levelsPerStage' : '${ins.name} için: $done / $levelsPerStage',
+          style: const TextStyle(color: Colors.white70, fontSize: 14.5, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        GoldBar(value: done / levelsPerStage),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = widget.stage;
+    final ins = stage == null ? null : instrumentForStage(stage);
+    return Stack(
+      children: [
+        GameDialogFrame(
+          title: stage == null ? 'BÖLÜM TAMAM!' : '$stage. DURAK TAMAM!',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (ins != null)
+                _prize(ins)
+              else
+                AnimatedBuilder(
+                  animation: _intro,
+                  builder: (context, _) => Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [_star(0, 54, 6), _star(1, 74, -6), _star(2, 54, 6)],
+                  ),
+                ),
+              if (stage != null && ins == null) ...[
+                const SizedBox(height: 10),
+                const Text('Bütün enstrümanları topladın!',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 17)),
+              ],
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+                decoration: panelDecoration(radius: 18),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ChipIcon(size: 32),
+                    const SizedBox(width: 8),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: (_doubled ? reward * 2 : reward).toDouble()),
+                      duration: const Duration(milliseconds: 900),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, v, _) => Text('+${v.round()}', style: display(30)),
+                    ),
+                  ],
+                ),
+              ),
+              if (stage == null) ...[
+                const SizedBox(height: 14),
+                _stageProgress(widget.level + 1),
+              ],
+              if (!_doubled && !_watching) ...[
+                const SizedBox(height: 16),
+                RewardedButton(label: 'İzle, ödülü 2 katına çıkar', onPressed: _double),
+              ],
+              if (_doubled) ...[
+                const SizedBox(height: 10),
+                const Text('Ödül 2 katına çıktı!',
+                    style: TextStyle(
+                        color: AppColors.goldLight, fontSize: 16, fontWeight: FontWeight.w800)),
+              ],
+              const SizedBox(height: 14),
+              CandyButton.label(
+                'Bölüm ${widget.level + 1}',
+                width: double.infinity,
+                fontSize: 22,
+                icon: Icons.arrow_forward_rounded,
+                onTap: _watching ? null : () => Navigator.pop(context, _doubled),
+              ),
+            ],
+          ),
+        ),
+        const Positioned.fill(child: Confetti()),
+      ],
     );
   }
 }

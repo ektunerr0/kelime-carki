@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'ads.dart';
 import 'app.dart';
-import 'home_screen.dart';
+import 'intro_screen.dart';
+import 'sfx.dart';
 import 'storage.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -14,7 +14,7 @@ Future<void> main() async {
   appStorage = await GameStorage.load();
   appStore = StoreService(appStorage);
   appStore.init();
-  Ads.instance.init();
+  Sfx.init();
   runApp(const KelimeApp());
 }
 
@@ -28,12 +28,13 @@ class KelimeApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
+        fontFamily: kFont,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.gold,
           brightness: Brightness.dark,
         ),
       ),
-      home: const HomeScreen(),
+      home: const IntroScreen(),
     );
   }
 }

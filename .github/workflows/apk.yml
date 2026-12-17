@@ -39,6 +39,7 @@ jobs:
           python3 tools/platform_ayarla.py
 
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons && dart run flutter_native_splash:create
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
       - run: flutter build apk --release

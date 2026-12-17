@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'board.dart';
+import 'sfx.dart';
 import 'theme.dart';
 
 enum SelectMode { none, selecting, correct, wrong }
@@ -83,6 +84,7 @@ class _HexBoardState extends State<HexBoard> {
     final i = _hit(p);
     if (i != null && !widget.foundCells.contains(i)) {
       _path.add(i);
+      Sfx.letter(1);
       HapticFeedback.selectionClick();
     }
     widget.onSelectionChanged(List.of(_path));
@@ -98,6 +100,7 @@ class _HexBoardState extends State<HexBoard> {
         !widget.foundCells.contains(i) &&
         board.isAdjacent(_path.last, i)) {
       _path.add(i);
+      Sfx.letter(_path.length);
       HapticFeedback.selectionClick();
     } else {
       return;
@@ -185,7 +188,7 @@ class _HexBoardState extends State<HexBoard> {
       fill = AppColors.found;
       text = Colors.white;
     } else if (lit) {
-      fill = const Color(0xFFBDEBFF);
+      fill = const Color(0xFFB5F0E7);
       scale = 1.06;
     }
     if (inSel) {
@@ -224,16 +227,17 @@ class _HexBoardState extends State<HexBoard> {
           builder: (context, color, _) => CustomPaint(
             painter: HexPainter(
               fill: color ?? fill,
-              border: (hint || lit) ? AppColors.hint : AppColors.cellBorder,
-              borderWidth: (hint || lit) ? _radius * 0.12 : _radius * 0.05,
+              border: AppColors.hint,
+              borderWidth: (hint || lit) ? _radius * 0.12 : 0,
             ),
             child: Center(
               child: Text(
                 board.letters[i],
                 style: TextStyle(
                   fontSize: _radius * 0.78,
-                  fontWeight: FontWeight.w900,
-                  color: hint && !inSel ? AppColors.hint : text,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                  color: hint && !inSel ? AppColors.tealDark : text,
                 ),
               ),
             ),
@@ -244,43 +248,95 @@ class _HexBoardState extends State<HexBoard> {
   }
 }
 
-/// Sivri tepeli altıgen çizer.
+/// Sivri tepeli, köşeleri yuvarlak, kabartmalı petek taşı çizer:
+/// altta kalınlık, üstte parlama (harf taşlarıyla aynı görünüm).
 class HexPainter extends CustomPainter {
-  HexPainter({required this.fill, required this.border, required this.borderWidth});
+  HexPainter({
+    required this.fill,
+    required this.border,
+    required this.borderWidth,
+    this.flat = false,
+  });
   final Color fill;
   final Color border;
   final double borderWidth;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final r = size.height / 2 * 0.95;
+  /// Kilitli duraklar gibi sönük petekler: kalınlık ve parlama yok.
+  final bool flat;
+
+  static Path _hex(Offset c, double r) {
+    final pts = [
+      for (var k = 0; k < 6; k++)
+        c + Offset(math.cos((60 * k - 90) * math.pi / 180), math.sin((60 * k - 90) * math.pi / 180)) * r,
+    ];
     final path = Path();
     for (var k = 0; k < 6; k++) {
-      final a = (60 * k - 90) * math.pi / 180;
-      final p = center + Offset(math.cos(a), math.sin(a)) * r;
-      if (k == 0) {
-        path.moveTo(p.dx, p.dy);
-      } else {
-        path.lineTo(p.dx, p.dy);
-      }
+      final p = pts[k];
+      final a = Offset.lerp(p, pts[(k + 5) % 6], 0.2)!;
+      final b = Offset.lerp(p, pts[(k + 1) % 6], 0.2)!;
+      k == 0 ? path.moveTo(a.dx, a.dy) : path.lineTo(a.dx, a.dy);
+      path.quadraticBezierTo(p.dx, p.dy, b.dx, b.dy);
     }
-    path.close();
-    canvas.drawShadow(path, Colors.black, 3, false);
-    canvas.drawPath(path, Paint()..color = fill);
+    return path..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = size.height / 2;
+    final r = full * 0.93;
+    final depth = flat ? 0.0 : full * 0.09;
+    final center = Offset(size.width / 2, full - depth / 2);
+    final face = _hex(center, r);
+    if (!flat) {
+      final base = _hex(center + Offset(0, depth), r);
+      canvas.drawShadow(base, Colors.black, 3, false);
+      canvas.drawPath(base, Paint()..color = Color.lerp(fill, const Color(0xFF5A2A00), 0.5)!);
+    }
+    final rect = Rect.fromCircle(center: center, radius: r);
     canvas.drawPath(
-      path,
-      Paint()
-        ..color = border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = borderWidth
-        ..strokeJoin = StrokeJoin.round,
+      face,
+      flat
+          ? (Paint()..color = fill)
+          : (Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color.lerp(fill, Colors.white, 0.4)!,
+                fill,
+                Color.lerp(fill, AppColors.goldDark, 0.1)!,
+              ],
+              stops: const [0, 0.6, 1],
+            ).createShader(rect)),
     );
+    if (!flat) {
+      final gloss = Rect.fromCenter(
+          center: center - Offset(0, r * 0.45), width: r * 1.15, height: r * 0.5);
+      canvas.drawOval(
+        gloss,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white.withValues(alpha: 0.5), Colors.white.withValues(alpha: 0)],
+          ).createShader(gloss),
+      );
+    }
+    if (borderWidth > 0) {
+      canvas.drawPath(
+        face,
+        Paint()
+          ..color = border
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = borderWidth
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(covariant HexPainter old) =>
-      old.fill != fill || old.border != border || old.borderWidth != borderWidth;
+      old.fill != fill || old.border != border || old.borderWidth != borderWidth || old.flat != flat;
 }
 
 class _PathPainter extends CustomPainter {

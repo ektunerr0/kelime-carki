@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'collection_screen.dart';
+import 'game_screen.dart' show stageReward;
 import 'hex_board.dart';
 import 'instruments.dart';
 import 'storage.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// İlerleme haritası: her durak 30 bölüm, sonunda bir enstrüman.
 class MapScreen extends StatefulWidget {
@@ -57,29 +59,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
         child: SafeArea(
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'HARİTA',
-                        style: TextStyle(
-                          color: AppColors.gold,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                    ),
-                    ChipCounter(chips: widget.storage.chips),
-                  ],
-                ),
-              ),
+              ScreenHeader(title: 'HARİTA', trailing: ChipCounter(chips: widget.storage.chips)),
               Expanded(
                 child: ListView.builder(
                   controller: _scroll,
@@ -110,13 +90,8 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
           Container(
             height: _headerH - 20,
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: active ? Colors.white.withValues(alpha: 0.14) : Colors.white10,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: stageDone ? AppColors.found : (active ? AppColors.gold : Colors.transparent),
-                width: 2,
-              ),
+            decoration: shopRowDecoration(
+              border: stageDone ? AppColors.found : (active ? AppColors.gold : null),
             ),
             child: Row(
               children: [
@@ -126,7 +101,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                     width: 72,
                     height: 72,
                     child: ins == null
-                        ? const Icon(Icons.emoji_events, color: AppColors.gold, size: 44)
+                        ? const Center(child: StarIcon(size: 46))
                         : InstrumentImage(instrument: ins, locked: !stageDone),
                   ),
                 ),
@@ -140,28 +115,20 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
                         '$stage. DURAK',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           fontSize: 17,
                         ),
                       ),
                       Text(
-                        ins == null ? 'Ödül: 300 çip' : 'Ödül: ${ins.name}',
+                        ins == null ? 'Ödül: $stageReward çip' : 'Ödül: ${ins.name}',
                         style: TextStyle(
-                          color: stageDone ? AppColors.found : AppColors.gold,
+                          color: stageDone ? const Color(0xFF7BE39B) : AppColors.goldLight,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: done / levelsPerStage,
-                          minHeight: 8,
-                          backgroundColor: Colors.white12,
-                          color: stageDone ? AppColors.found : AppColors.gold,
-                        ),
-                      ),
+                      GoldBar(value: done / levelsPerStage, height: 10, done: stageDone),
                       const SizedBox(height: 2),
                       Text(
                         '$done / $levelsPerStage bölüm',
@@ -213,7 +180,7 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
     final isCurrent = level == current;
     final r = isLast ? 30.0 : 25.0;
     final scale = isCurrent ? 1.0 + 0.12 * _pulse.value : 1.0;
-    final fill = done ? AppColors.gold : (isCurrent ? Colors.white : const Color(0xFF3A2A1C));
+    final fill = done ? AppColors.gold : (isCurrent ? Colors.white : const Color(0xFF45112A));
     return Positioned(
       left: p.dx - r * 0.866,
       top: p.dy - r,
@@ -226,18 +193,19 @@ class _MapScreenState extends State<MapScreen> with SingleTickerProviderStateMix
           child: CustomPaint(
             painter: HexPainter(
               fill: fill,
-              border: isCurrent ? AppColors.gold : (done ? AppColors.goldDark : Colors.white12),
-              borderWidth: isCurrent ? 4 : 2,
+              border: isCurrent ? AppColors.gold : Colors.white12,
+              borderWidth: isCurrent ? 4 : (done ? 0 : 2),
+              flat: !done && !isCurrent,
             ),
             child: Center(
               child: isLast
-                  ? Icon(Icons.music_note,
+                  ? Icon(Icons.music_note_rounded,
                       color: done ? AppColors.ink : (isCurrent ? AppColors.ink : Colors.white38), size: 26)
                   : Text(
                       '$level',
                       style: TextStyle(
                         color: done || isCurrent ? AppColors.ink : Colors.white38,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         fontSize: level >= 100 ? 12 : 15,
                       ),
                     ),

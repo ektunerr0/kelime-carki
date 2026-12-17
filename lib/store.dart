@@ -6,33 +6,40 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'storage.dart';
 
 /// Mağazadaki ürün kimlikleri. Google Play Console ve App Store Connect'te
-/// AYNI kimliklerle ürün oluşturulmalı.
+/// AYNI kimliklerle ürün oluşturulmalı. Baştaki "petek_", Harf Kaydır'ın
+/// ürünleriyle çakışmasın diye var (App Store Connect aynı hesapta tekrarı kabul etmeyebilir).
 class ProductIds {
-  static const starter = 'baslangic_paketi'; // tek seferlik (consumable değil)
-  static const chips250 = 'cip_250';
-  static const chips700 = 'cip_700';
-  static const chips1500 = 'cip_1500';
-  static const chips4000 = 'cip_4000';
+  static const starter = 'petek_baslangic_paketi'; // tek seferlik (consumable değil)
+  // Fiyat planı (Türkiye, App Store basamakları): açılış fiyatları 29,99 (en alt basamak) / 79,99 / 149,99 / 299,99 TL.
+  // Büyük paketlerde lira başına daha çok çip verilir.
+  static const chips250 = 'petek_cip_250';
+  static const chips1200 = 'petek_cip_1200';
+  static const chips3000 = 'petek_cip_3000';
+  static const chips7500 = 'petek_cip_7500';
 
-  static const chipPacks = [chips250, chips700, chips1500, chips4000];
+  static const chipPacks = [chips250, chips1200, chips3000, chips7500];
   static const all = {starter, ...chipPacks};
 
   static const chipAmounts = {
     chips250: 250,
-    chips700: 700,
-    chips1500: 1500,
-    chips4000: 4000,
+    chips1200: 1200,
+    chips3000: 3000,
+    chips7500: 7500,
   };
 
-  /// Başlangıç paketi: 1500 çip + tam ekran reklamlar kalkar.
-  static const starterChips = 1500;
+  /// Etiketler: en çok satılması istenen ve en avantajlı paket.
+  static const popular = chips3000;
+  static const bestValue = chips7500;
+
+  /// Başlangıç paketi (49,99 TL, tek sefer): 1000 çip + tam ekran reklamlar kalkar.
+  static const starterChips = 1000;
 }
 
 class StoreService extends ChangeNotifier {
   StoreService(this.storage);
   final GameStorage storage;
 
-  final InAppPurchase _iap = InAppPurchase.instance;
+  late final InAppPurchase _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _sub;
 
   bool available = false;
@@ -85,6 +92,9 @@ class StoreService extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Çip sayısı mağaza dışında değişince (ödüllü reklam) ekranı yeniler.
+  void refresh() => notifyListeners();
 
   Future<void> restore() async {
     message = 'Satın alımlar geri yükleniyor...';

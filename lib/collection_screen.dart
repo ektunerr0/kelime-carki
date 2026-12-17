@@ -3,8 +3,10 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import 'instruments.dart';
+import 'sfx.dart';
 import 'storage.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Enstrüman görseli. Kilitliyse siyah siluet olarak gösterilir.
 class InstrumentImage extends StatelessWidget {
@@ -92,88 +94,85 @@ class CollectionScreen extends StatelessWidget {
   }
 
   Widget _header(BuildContext context, int unlocked) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
-      child: Row(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          const Expanded(
-            child: Text(
-              'ENSTRÜMAN KOLEKSİYONU',
-              style: TextStyle(
-                color: AppColors.gold,
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1,
-              ),
-            ),
-          ),
-          Text(
-            '$unlocked / ${instruments.length}',
-            style: const TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-        ],
+    return ScreenHeader(
+      title: 'KOLEKSİYON',
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: panelDecoration(radius: 16),
+        child: Text('$unlocked / ${instruments.length}',
+            style: const TextStyle(
+                color: AppColors.goldLight, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2)),
       ),
     );
   }
 
   Widget _card(BuildContext context, Instrument ins, int stage, bool open) {
-    return Material(
-      color: Colors.white10,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: open
-            ? () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => InstrumentDetailScreen(instrument: ins),
-                ))
-            : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Hero(
-                    tag: 'ins-${ins.id}',
-                    child: InstrumentImage(instrument: ins, locked: !open),
-                  ),
-                  if (!open)
-                    const Center(
-                      child: Icon(Icons.lock, color: Colors.white54, size: 36),
+    return GestureDetector(
+      onTap: open
+          ? () {
+              Sfx.tap();
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => InstrumentDetailScreen(instrument: ins),
+              ));
+            }
+          : null,
+      child: Container(
+        decoration: shopRowDecoration(border: open ? AppColors.gold : null),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Hero(
+                      tag: 'ins-${ins.id}',
+                      child: InstrumentImage(instrument: ins, locked: !open),
                     ),
-                ],
+                    if (!open)
+                      const Center(
+                        child: Icon(Icons.lock_rounded, color: AppColors.goldLight, size: 36),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-              color: open ? AppColors.gold : Colors.black26,
-              child: Column(
-                children: [
-                  Text(
-                    open ? ins.name : '???',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: open ? AppColors.ink : Colors.white60,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                decoration: BoxDecoration(
+                  color: open ? null : Colors.black26,
+                  gradient: open
+                      ? const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [AppColors.goldLight, AppColors.gold],
+                        )
+                      : null,
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      open ? ins.name : '???',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: open ? AppColors.ink : Colors.white60,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
-                  ),
-                  Text(
-                    open ? ins.family : '$stage. durak ödülü',
-                    style: TextStyle(
-                      color: open ? AppColors.ink.withValues(alpha: 0.7) : Colors.white38,
-                      fontSize: 12,
+                    Text(
+                      open ? ins.family : '$stage. durak ödülü',
+                      style: TextStyle(
+                        color: open ? AppColors.ink.withValues(alpha: 0.7) : Colors.white38,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -194,20 +193,30 @@ class InstrumentDetailScreen extends StatelessWidget {
             children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-                  onPressed: () => Navigator.of(context).pop(),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                  child: RoundButton(
+                    icon: Icons.arrow_back_rounded,
+                    size: 42,
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: AspectRatio(
-                    aspectRatio: 0.85,
-                    child: Hero(
-                      tag: 'ins-${instrument.id}',
-                      child: InstrumentImage(instrument: instrument),
+                child: Container(
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppColors.gold, width: 3),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: AspectRatio(
+                      aspectRatio: 0.85,
+                      child: Hero(
+                        tag: 'ins-${instrument.id}',
+                        child: InstrumentImage(instrument: instrument),
+                      ),
                     ),
                   ),
                 ),
@@ -219,11 +228,7 @@ class InstrumentDetailScreen extends StatelessWidget {
                   children: [
                     Text(
                       instrument.name,
-                      style: const TextStyle(
-                        color: AppColors.gold,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                      ),
+                      style: display(32, color: AppColors.goldLight),
                     ),
                     Text(
                       instrument.family,

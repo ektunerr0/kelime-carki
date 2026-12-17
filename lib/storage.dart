@@ -9,8 +9,40 @@ class GameStorage {
   GameStorage._(this._prefs);
   final SharedPreferences _prefs;
 
-  static Future<GameStorage> load() async =>
-      GameStorage._(await SharedPreferences.getInstance());
+  static Future<GameStorage> load() async {
+    final s = GameStorage._(await SharedPreferences.getInstance());
+    await s._touchClock();
+    return s;
+  }
+
+  // ---- Saat hilesine karşı: görülen en ileri zamanı sakla ----
+  int get _lastSeen => _prefs.getInt('p_last_seen') ?? 0;
+  Future<void> _touchClock() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now > _lastSeen) await _prefs.setInt('p_last_seen', now);
+  }
+
+  /// Telefonun saati daha önce görülen zamandan 1 saatten fazla geri alınmışsa true.
+  bool get clockMovedBack =>
+      DateTime.now().millisecondsSinceEpoch < _lastSeen - const Duration(hours: 1).inMilliseconds;
+
+  // ---- Ayarlar ----
+  bool get soundOn => _prefs.getBool('p_sound') ?? true;
+  Future<void> setSoundOn(bool v) => _prefs.setBool('p_sound', v);
+
+  // ---- Ödüllü reklam: günde en çok [rewardedDailyLimit] kez ----
+  static const rewardedDailyLimit = 10;
+  static const rewardedChips = 20;
+
+  int get rewardedToday => _prefs.getString('p_rw_date') == _day(DateTime.now())
+      ? (_prefs.getInt('p_rw_count') ?? 0)
+      : 0;
+  bool get rewardedLeft => rewardedToday < rewardedDailyLimit;
+  Future<void> addRewardedWatch() async {
+    final n = rewardedToday + 1;
+    await _prefs.setString('p_rw_date', _day(DateTime.now()));
+    await _prefs.setInt('p_rw_count', n);
+  }
 
   /// Oynanacak seviye (1'den başlar, sınırsız).
   int get level => _prefs.getInt('p_level') ?? 1;
@@ -34,7 +66,7 @@ class GameStorage {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   /// Bugün bonus alınabilir mi?
-  bool get dailyAvailable => _prefs.getString('p_daily_date') != _day(DateTime.now());
+  bool get dailyAvailable => !clockMovedBack && _prefs.getString('p_daily_date') != _day(DateTime.now());
 
   /// Bugün alınırsa serinin kaçıncı günü olur (1–7 arası döner).
   int get nextDailyDay {
@@ -45,6 +77,7 @@ class GameStorage {
   }
 
   Future<void> claimDaily(int day) async {
+    await _touchClock();
     await _prefs.setString('p_daily_date', _day(DateTime.now()));
     await _prefs.setInt('p_daily_streak', day);
   }

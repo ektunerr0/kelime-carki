@@ -1,0 +1,18 @@
+
+::group::✅ Passing tests
+✅ ana ekran telefon
+✅ oyun telefon
+✅ ana ekran kucuk
+✅ oyun kucuk
+✅ ana ekran tablet
+✅ oyun tablet
+✅ en kalabalık tahta küçük telefona sığar
+✅ mağaza
+✅ harita ve koleksiyon
+✅ bolum_sonu
+✅ durak_sonu
+✅ günlük bonus ve çark
+✅ ayarlar
+::endgroup::
+
+🎉 13 tests passed.

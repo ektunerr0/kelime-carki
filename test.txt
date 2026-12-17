@@ -1,0 +1,16 @@
+
+::group::✅ Passing tests
+✅ Kelime havuzu: tekrar yok, en az 1300 kelime
+✅ 300 bölüm üst üste: tahtalar geçerli, şekiller karışık, kaçak kelime yok
+Bölüm 139 kaçak: {KÖR}
+Bölüm 188 kaçak: {CÜCE}
+Bölüm 191 kaçak: {HER}
+Bölüm 207 kaçak: {FES}
+Bölüm 266 kaçak: {TÜR}
+Tekrar (son ~50 bölüm): 898 · kaçaklı tahta: 5/300 · şekiller: {4x4, 5x4, 5x5, 6x4, 6x5, 7x4} · süre: 53497 ms
+✅ İlk 15 seviye sadece kolay kelimeler
+✅ 20 enstrüman: görsel dosyası ve fotoğraf hakkı bilgisi var
+✅ Çarkıfelek dilimleri küçük ödüller
+::endgroup::
+
+🎉 5 tests passed.
